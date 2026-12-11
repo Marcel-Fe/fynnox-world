@@ -1,0 +1,448 @@
+{
+ "board/bridge_broken": {
+  "h": 172,
+  "w": 211
+ },
+ "board/bridge_stone": {
+  "h": 184,
+  "w": 231
+ },
+ "board/bridge_wood": {
+  "h": 190,
+  "w": 218
+ },
+ "board/city_path": {
+  "h": 248,
+  "w": 297
+ },
+ "board/forest_path": {
+  "h": 285,
+  "w": 282
+ },
+ "board/lighthouse": {
+  "h": 199,
+  "w": 156
+ },
+ "board/neon_gate": {
+  "h": 289,
+  "w": 265
+ },
+ "board/node_bonus": {
+  "h": 163,
+  "w": 149
+ },
+ "board/node_chest": {
+  "h": 171,
+  "w": 163
+ },
+ "board/node_crystal": {
+  "h": 151,
+  "w": 127
+ },
+ "board/node_event": {
+  "h": 157,
+  "w": 158
+ },
+ "board/node_goal": {
+  "h": 189,
+  "w": 147
+ },
+ "board/node_normal": {
+  "h": 135,
+  "w": 157
+ },
+ "board/node_question": {
+  "h": 161,
+  "w": 159
+ },
+ "board/node_start": {
+  "h": 185,
+  "w": 163
+ },
+ "board/pier": {
+  "h": 197,
+  "w": 236
+ },
+ "board/snow_path": {
+  "h": 286,
+  "w": 240
+ },
+ "board/trap_lava": {
+  "h": 154,
+  "w": 204
+ },
+ "board/trap_spikes": {
+  "h": 170,
+  "w": 200
+ },
+ "fx/chest_closed": {
+  "h": 127,
+  "w": 137
+ },
+ "fx/chest_open": {
+  "h": 152,
+  "w": 139
+ },
+ "fx/chest_opening": {
+  "h": 137,
+  "w": 142
+ },
+ "fx/chest_reward": {
+  "h": 168,
+  "w": 151
+ },
+ "fx/coin_1": {
+  "h": 121,
+  "w": 113
+ },
+ "fx/coin_2": {
+  "h": 117,
+  "w": 91
+ },
+ "fx/coin_3": {
+  "h": 117,
+  "w": 44
+ },
+ "fx/coin_4": {
+  "h": 118,
+  "w": 86
+ },
+ "fx/coin_5": {
+  "h": 120,
+  "w": 115
+ },
+ "fx/crystal": {
+  "h": 112,
+  "w": 73
+ },
+ "fx/dust_big": {
+  "h": 124,
+  "w": 185
+ },
+ "fx/dust_mid": {
+  "h": 89,
+  "w": 113
+ },
+ "fx/dust_small": {
+  "h": 61,
+  "w": 62
+ },
+ "fx/flag": {
+  "h": 138,
+  "w": 139
+ },
+ "fx/flag_done": {
+  "h": 134,
+  "w": 202
+ },
+ "fx/hit": {
+  "h": 122,
+  "w": 168
+ },
+ "fx/sparkle": {
+  "h": 85,
+  "w": 166
+ },
+ "fx/warning": {
+  "h": 130,
+  "w": 115
+ },
+ "fynnox/celebrate": {
+  "h": 375,
+  "w": 308
+ },
+ "fynnox/idle_34": {
+  "h": 401,
+  "w": 251
+ },
+ "fynnox/idle_front": {
+  "h": 374,
+  "w": 224
+ },
+ "fynnox/idle_side": {
+  "h": 287,
+  "w": 161
+ },
+ "fynnox/jump_crouch": {
+  "h": 217,
+  "sheetX": 21,
+  "sheetY": 330,
+  "w": 226
+ },
+ "fynnox/jump_fall": {
+  "h": 281,
+  "sheetX": 981,
+  "sheetY": 223,
+  "w": 203
+ },
+ "fynnox/jump_happy": {
+  "h": 386,
+  "w": 353
+ },
+ "fynnox/jump_land": {
+  "h": 221,
+  "sheetX": 1218,
+  "sheetY": 318,
+  "w": 195
+ },
+ "fynnox/jump_peak": {
+  "h": 249,
+  "sheetX": 734,
+  "sheetY": 157,
+  "w": 233
+ },
+ "fynnox/jump_rise": {
+  "h": 279,
+  "sheetX": 514,
+  "sheetY": 199,
+  "w": 226
+ },
+ "fynnox/jump_takeoff": {
+  "h": 269,
+  "sheetX": 265,
+  "sheetY": 275,
+  "w": 236
+ },
+ "fynnox/pointing": {
+  "h": 378,
+  "w": 294
+ },
+ "fynnox/run_1": {
+  "h": 266,
+  "sheetX": 37,
+  "sheetY": 270,
+  "w": 156
+ },
+ "fynnox/run_2": {
+  "h": 268,
+  "sheetX": 206,
+  "sheetY": 263,
+  "w": 163
+ },
+ "fynnox/run_3": {
+  "h": 252,
+  "sheetX": 394,
+  "sheetY": 266,
+  "w": 156
+ },
+ "fynnox/run_4": {
+  "h": 267,
+  "sheetX": 574,
+  "sheetY": 269,
+  "w": 151
+ },
+ "fynnox/run_5": {
+  "h": 266,
+  "sheetX": 752,
+  "sheetY": 270,
+  "w": 148
+ },
+ "fynnox/run_6": {
+  "h": 252,
+  "sheetX": 920,
+  "sheetY": 270,
+  "w": 168
+ },
+ "fynnox/run_7": {
+  "h": 259,
+  "sheetX": 1080,
+  "sheetY": 274,
+  "w": 182
+ },
+ "fynnox/run_8": {
+  "h": 261,
+  "sheetX": 1278,
+  "sheetY": 272,
+  "w": 150
+ },
+ "fynnox/slide_end": {
+  "h": 229,
+  "sheetX": 1171,
+  "sheetY": 663,
+  "w": 243
+ },
+ "fynnox/slide_loop_1": {
+  "h": 197,
+  "sheetX": 308,
+  "sheetY": 690,
+  "w": 239
+ },
+ "fynnox/slide_loop_2": {
+  "h": 204,
+  "sheetX": 590,
+  "sheetY": 687,
+  "w": 233
+ },
+ "fynnox/slide_loop_3": {
+  "h": 199,
+  "sheetX": 888,
+  "sheetY": 694,
+  "w": 253
+ },
+ "fynnox/slide_start": {
+  "h": 233,
+  "sheetX": 20,
+  "sheetY": 655,
+  "w": 237
+ },
+ "parallax/temple_back": {
+  "h": 220,
+  "w": 160
+ },
+ "parallax/temple_far": {
+  "h": 220,
+  "w": 163
+ },
+ "parallax/temple_front": {
+  "h": 220,
+  "w": 162
+ },
+ "parallax/temple_mid": {
+  "h": 220,
+  "w": 159
+ },
+ "regions/bay": {
+  "h": 243,
+  "w": 464
+ },
+ "regions/beach": {
+  "h": 243,
+  "w": 458
+ },
+ "regions/city": {
+  "h": 243,
+  "w": 444
+ },
+ "regions/forest": {
+  "h": 328,
+  "w": 334
+ },
+ "regions/neon": {
+  "h": 328,
+  "w": 338
+ },
+ "regions/snow": {
+  "h": 328,
+  "w": 336
+ },
+ "regions/volcano": {
+  "h": 328,
+  "w": 336
+ },
+ "traps/barrier": {
+  "h": 126,
+  "w": 267
+ },
+ "traps/boulder": {
+  "h": 176,
+  "w": 185
+ },
+ "traps/crate": {
+  "h": 154,
+  "w": 185
+ },
+ "traps/plank_1": {
+  "h": 130,
+  "w": 155
+ },
+ "traps/plank_3": {
+  "h": 130,
+  "w": 150
+ },
+ "traps/warn_sign": {
+  "h": 123,
+  "w": 172
+ },
+ "ui/btn_back": {
+  "h": 133,
+  "w": 152
+ },
+ "ui/btn_dice": {
+  "h": 175,
+  "w": 184
+ },
+ "ui/btn_pause": {
+  "h": 134,
+  "w": 146
+ },
+ "ui/btn_play": {
+  "h": 168,
+  "w": 170
+ },
+ "ui/chest": {
+  "h": 140,
+  "w": 167
+ },
+ "ui/coin": {
+  "h": 131,
+  "w": 124
+ },
+ "ui/crystal": {
+  "h": 146,
+  "w": 118
+ },
+ "ui/energy": {
+  "h": 138,
+  "w": 101
+ },
+ "ui/event": {
+  "h": 143,
+  "w": 159
+ },
+ "ui/gift": {
+  "h": 155,
+  "w": 158
+ },
+ "ui/logo": {
+  "h": 179,
+  "w": 329
+ },
+ "ui/map": {
+  "h": 159,
+  "w": 179
+ },
+ "ui/scroll": {
+  "h": 161,
+  "w": 148
+ },
+ "ui/skull": {
+  "h": 138,
+  "w": 151
+ },
+ "ui/star": {
+  "h": 145,
+  "w": 144
+ },
+ "ui/tab_adventure": {
+  "h": 148,
+  "w": 156
+ },
+ "ui/tab_characters": {
+  "h": 147,
+  "w": 154
+ },
+ "ui/tab_karts": {
+  "h": 147,
+  "w": 154
+ },
+ "ui/tab_settings": {
+  "h": 148,
+  "w": 158
+ },
+ "ui/tab_shop": {
+  "h": 148,
+  "w": 154
+ },
+ "ui/tab_world": {
+  "h": 147,
+  "w": 154
+ },
+ "ui/trophy": {
+  "h": 149,
+  "w": 168
+ },
+ "ui/warning": {
+  "h": 139,
+  "w": 150
+ }
+}
