@@ -1475,6 +1475,54 @@ img {
   text-shadow: 0 1px 2px #0d2a5e;
 }
 
+/* Tauchen: Luftvorrat */
+.air-bar {
+  display: flex;
+  align-items: center;
+}
+
+.air-bar img {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  margin-right: -12px;
+}
+
+.air-track {
+  position: relative;
+  width: 138px;
+  height: 22px;
+  border-radius: 11px;
+  border: 2px solid #c9f5ff;
+  background: rgba(13, 42, 94, 0.85);
+  overflow: hidden;
+}
+
+.air-track div {
+  height: 100%;
+  background: linear-gradient(#b4fbff, #21b5f0);
+  transition: width 0.25s linear;
+}
+
+.air-track b {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font-size: 14px;
+  line-height: 19px;
+  text-align: center;
+  text-shadow: 0 1px 2px #0d2a5e, 0 0 3px #0d2a5e;
+}
+
+.air-bar.low .air-track {
+  border-color: #fff;
+  animation: pulse 0.9s infinite;
+}
+
+.air-bar.low .air-track div {
+  background: linear-gradient(#ffb0a0, #ff4d5f);
+}
+
 .countdown {
   position: absolute;
   inset: 0;

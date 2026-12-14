@@ -65,6 +65,13 @@ export const sfx = {
     tone(220, 0.5, 'sawtooth', 0.07, 1400)
     noise(0.5, 0.1, 1800)
   },
+  oxygen: () => [420, 560, 700, 900].forEach((f, i) => tone(f, 0.12, 'sine', 0.11, f * 1.5, i * 0.06)),
+  /** einmal kurz, wenn die Luft knapp wird – kein Daueralarm */
+  lowair: () => {
+    tone(520, 0.14, 'triangle', 0.09)
+    tone(415, 0.2, 'triangle', 0.09, undefined, 0.16)
+  },
+  current: () => noise(0.6, 0.09, 700),
   smash: () => noise(0.18, 0.2, 500),
   slide: () => noise(0.25, 0.15, 1400),
   land: () => noise(0.08, 0.1, 300),

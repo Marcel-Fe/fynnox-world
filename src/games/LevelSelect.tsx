@@ -13,7 +13,10 @@ export function LevelSelect({ game, onPlay, onBack }: { game: GameId; onPlay: (l
   const next = nextLevel(progress)
   const nextRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => nextRef.current?.scrollIntoView({ block: 'center' }), [])
+  // Klammern nötig: Neue Browser geben hier ein Promise zurück, das React sonst als Aufräumfunktion aufruft
+  useEffect(() => {
+    void nextRef.current?.scrollIntoView({ block: 'center' })
+  }, [])
 
   return (
     <div className="levels" style={{ backgroundImage: `url(${art(info.img)})` }}>

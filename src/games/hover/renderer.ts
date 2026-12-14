@@ -1,4 +1,5 @@
 import { image } from '../../assets.ts'
+import { drawPaw, glow, hexA, mix, rgb, round, shadow, sprite, spriteBottom } from '../draw.ts'
 import { mulberry32 } from '../rng.ts'
 import type { HoverLevel } from './levels.ts'
 import { speedAt, type HoverSim, type Obstacle, type Pickup } from './sim.ts'
@@ -708,69 +709,7 @@ export class HoverRenderer {
   }
 }
 
-// ---------- Zeichenhilfen ----------
-
-function rgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
-const mixCache = new Map<string, string>()
-/** t = 0: a, t = 1: b */
-function mix(a: string, b: string, t: number): string {
-  const step = Math.round(t * 20)
-  const key = a + b + step
-  let out = mixCache.get(key)
-  if (!out) {
-    const [x, y] = [rgb(a), rgb(b)]
-    out = '#' + x.map((v, i) => Math.round(v + ((y[i] - v) * step) / 20).toString(16).padStart(2, '0')).join('')
-    mixCache.set(key, out)
-  }
-  return out
-}
-
-function hexA(hex: string, a: number): string {
-  return `rgba(${rgb(hex).join(',')},${Math.max(0, a).toFixed(3)})`
-}
-
-function sprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, h: number) {
-  const img = image(name)
-  if (!img.naturalWidth) return
-  const w = (img.naturalWidth / img.naturalHeight) * h
-  ctx.drawImage(img, x - w / 2, y - h / 2, w, h)
-}
-
-function spriteBottom(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, h: number) {
-  const img = image(name)
-  if (!img.naturalWidth) return
-  const w = (img.naturalWidth / img.naturalHeight) * h
-  ctx.drawImage(img, x - w / 2, y - h, w, h)
-}
-
-function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
-  ctx.fillStyle = 'rgba(8,10,30,0.35)'
-  ctx.beginPath()
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
-  ctx.fill()
-}
-
-function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, a: number) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r)
-  g.addColorStop(0, `rgba(${color},${a})`)
-  g.addColorStop(1, `rgba(${color},0)`)
-  ctx.fillStyle = g
-  ctx.fillRect(x - r, y - r, r * 2, r * 2)
-}
-
-function round(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.arcTo(x + w, y, x + w, y + h, r)
-  ctx.arcTo(x + w, y + h, x, y + h, r)
-  ctx.arcTo(x, y + h, x, y, r)
-  ctx.arcTo(x, y, x + w, y, r)
-  ctx.closePath()
-}
+// ---------- Einzelteile ----------
 
 /** Metallkiste mit rotem Leuchtkreuz: hier kommt man nicht drüber */
 function drawCrate(ctx: CanvasRenderingContext2D, x: number, bottom: number, w: number, h: number) {
@@ -827,20 +766,6 @@ function drawHurdle(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.restore()
   ctx.fillStyle = '#6fe8ff'
   ctx.fillRect(l, top + beam + u * 0.04, w, u * 0.05)
-}
-
-function drawPaw(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
-  ctx.fillStyle = color
-  const dot = (dx: number, dy: number, rx: number, ry: number) => {
-    ctx.beginPath()
-    ctx.ellipse(x + dx * r, y + dy * r, rx * r, ry * r, 0, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  dot(0, 0.4, 0.55, 0.45)
-  dot(-0.7, -0.15, 0.2, 0.28)
-  dot(-0.26, -0.55, 0.2, 0.3)
-  dot(0.26, -0.55, 0.2, 0.3)
-  dot(0.7, -0.15, 0.2, 0.28)
 }
 
 function drawBolt(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {

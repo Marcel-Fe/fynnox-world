@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { art, preload } from './assets.ts'
 import { WorldScreen } from './board/WorldScreen.tsx'
+import { DiveScreen } from './games/dive/DiveScreen.tsx'
 import { HoverScreen } from './games/hover/HoverScreen.tsx'
 import { nextLevel, type GameId } from './games/levels.ts'
 import { LevelSelect } from './games/LevelSelect.tsx'
@@ -11,6 +12,8 @@ import { HomeScreen } from './screens/HomeScreen.tsx'
 import { TabBar, type Tab } from './screens/TabBar.tsx'
 import { useGame } from './state/store.ts'
 import { Button, Modal } from './ui/ui.tsx'
+
+const GAME_SCREENS = { temple: TempleScreen, hover: HoverScreen, dive: DiveScreen } satisfies Record<GameId, unknown>
 
 type Overlay = { kind: 'levels'; game: GameId } | { kind: 'play'; game: GameId; level: number; origin: 'board' | 'menu' } | null
 
@@ -49,7 +52,7 @@ export default function App() {
 
   if (overlay?.kind === 'play') {
     const { game, level, origin } = overlay
-    const Screen = game === 'hover' ? HoverScreen : TempleScreen
+    const Screen = GAME_SCREENS[game]
     return <Screen level={level} origin={origin} onExit={() => setOverlay(origin === 'board' ? null : { kind: 'levels', game })} />
   }
 

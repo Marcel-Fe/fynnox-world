@@ -2,14 +2,12 @@ import { art } from '../assets.ts'
 import { sfx } from '../audio/sfx.ts'
 import { REGIONS } from '../board/board.ts'
 import { GAME_INFO } from '../games/info.ts'
-import { LEVEL_COUNT, nextLevel, totalStars, type GameId } from '../games/levels.ts'
+import { GAME_IDS, LEVEL_COUNT, nextLevel, totalStars, type GameId } from '../games/levels.ts'
 import { useGame } from '../state/store.ts'
 import { TopBar } from '../ui/TopBar.tsx'
 import { Icon, ProgressBar, WoodSign } from '../ui/ui.tsx'
 
-const GAMES: GameId[] = ['temple', 'hover']
 const SOON = [
-  { id: 'dive', name: 'Tauchen', text: 'Schätze finden, Quallen ausweichen!', img: 'regions/bay' },
   { id: 'cave', name: 'Kristallhöhle', text: 'Kristalle sammeln, Fallen meiden!', img: 'regions/volcano' },
 ]
 
@@ -32,7 +30,7 @@ export function AdventureScreen({ onPlay }: { onPlay: (game: GameId) => void }) 
         </div>
 
         <div className="game-grid">
-          {GAMES.map((id) => (
+          {GAME_IDS.map((id) => (
             <button
               key={id}
               className="game-card"

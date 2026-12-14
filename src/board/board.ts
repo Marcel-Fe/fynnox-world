@@ -52,7 +52,7 @@ const PATTERN: Record<RegionId, Slot[]> = {
   city: ['start', 'normal', 'treasure', 'event', 'game:temple', 'crystal', 'danger', 'normal', 'goal'],
   forest: ['normal', 'crystal', 'trap:bridge', 'bonus', 'game:temple', 'treasure', 'event', 'danger', 'goal'],
   beach: ['normal', 'treasure', 'event', 'crystal', 'game:hover', 'danger', 'bonus', 'normal', 'goal'],
-  bay: ['normal', 'event', 'trap:bridge', 'crystal', 'game:temple', 'treasure', 'danger', 'bonus', 'goal'],
+  bay: ['normal', 'event', 'trap:bridge', 'crystal', 'game:dive', 'treasure', 'danger', 'bonus', 'goal'],
   neon: ['normal', 'bonus', 'danger', 'crystal', 'game:hover', 'event', 'trap:spikes', 'treasure', 'goal'],
   volcano: ['normal', 'trap:lava', 'crystal', 'event', 'game:temple', 'trap:lava', 'treasure', 'danger', 'goal'],
   snow: ['normal', 'crystal', 'trap:spikes', 'event', 'game:hover', 'treasure', 'danger', 'bonus', 'goal'],

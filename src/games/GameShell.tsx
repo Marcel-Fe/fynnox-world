@@ -19,6 +19,8 @@ export interface BaseSim {
   flag: boolean
   events: string[]
   boost?: number
+  /** Luftvorrat 0–1, nur beim Tauchen */
+  oxygen?: number
 }
 
 /** Verbindet ein Minispiel mit dem gemeinsamen Rahmen (Schleife, Anzeige, Pause, Ergebnis). */
@@ -44,6 +46,8 @@ interface Hud {
   meters: number
   phase: BaseSim['phase']
   boost: number
+  /** −1 = dieses Spiel hat keine Luftanzeige */
+  oxygen: number
 }
 
 interface Result {
@@ -70,6 +74,9 @@ const SOUND: Record<string, () => void> = {
   smash: sfx.smash,
   chest: sfx.chest,
   flag: sfx.crystal,
+  oxygen: sfx.oxygen,
+  lowair: sfx.lowair,
+  current: sfx.current,
   won: sfx.win,
   hit: () => {
     sfx.hit()
@@ -113,7 +120,7 @@ export function GameShell<S extends BaseSim>({
     fromFlag: false,
     hearts: BASE_HEARTS + helpHearts(game, startLevel),
   }))
-  const [hud, setHud] = useState<Hud>({ coins: 0, crystals: 0, hearts: run.hearts, meters: 0, phase: 'ready', boost: 0 })
+  const [hud, setHud] = useState<Hud>({ coins: 0, crystals: 0, hearts: run.hearts, meters: 0, phase: 'ready', boost: 0, oxygen: -1 })
   const [isPaused, setPaused] = useState(false)
   const [countdown, setCountdown] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
@@ -197,6 +204,7 @@ export function GameShell<S extends BaseSim>({
         meters: engine.meters(sim),
         phase: sim.phase,
         boost: Math.ceil((sim.boost ?? 0) * 10) / 10,
+        oxygen: Math.ceil((sim.oxygen ?? -1) * 50) / 50,
       }
       const key = JSON.stringify(h)
       if (key !== lastHud) {
@@ -313,6 +321,15 @@ export function GameShell<S extends BaseSim>({
           {hud.boost > 0 && (
             <div className="boost-bar"><div style={{ width: `${(hud.boost / 3) * 100}%` }} /><b>BOOST!</b></div>
           )}
+          {hud.oxygen >= 0 && (
+            <div className={`air-bar ${hud.oxygen < 0.25 ? 'low' : ''}`} role="img" aria-label={`Luft ${Math.round(hud.oxygen * 100)} Prozent`}>
+              <img src={art('dive/oxygen')} alt="" />
+              <div className="air-track">
+                <div style={{ width: `${hud.oxygen * 100}%` }} />
+                <b>{hud.oxygen < 0.25 ? 'Hol Luft!' : 'Luft'}</b>
+              </div>
+            </div>
+          )}
         </div>
         <button className="hud-pause" onClick={pause} aria-label="Pause">
           <img src={art('ui/btn_pause')} alt="" />
@@ -348,7 +365,7 @@ export function GameShell<S extends BaseSim>({
 
       {result && (
         <Modal>
-          <img className="result-fox" src={art(result.won ? (game === 'hover' ? 'hover/jump' : 'fynnox/celebrate') : 'fynnox/idle_34')} alt="" />
+          <img className="result-fox" src={art(result.won ? info.winImg : 'fynnox/idle_34')} alt="" />
           <h2>{result.won ? (isLast ? 'Finale geschafft!' : `Level ${run.level} geschafft!`) : 'Fast!'}</h2>
           {result.won && <Stars n={result.stars} big />}
           <p>

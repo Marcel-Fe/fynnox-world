@@ -26,6 +26,9 @@ export const PRELOAD = [
   'ui/chest', 'ui/map', 'ui/star', 'ui/trophy', 'ui/gift', 'ui/scroll', 'ui/warning', 'ui/skull', 'ui/event', 'ui/logo',
   'parallax/temple_far', 'parallax/temple_mid', 'parallax/hover_far', 'parallax/hover_back',
   'hover/back', 'hover/ride', 'hover/boost', 'hover/jump', 'hover/laser',
+  'parallax/dive_far', 'parallax/dive_back', 'parallax/dive_mid', 'parallax/dive_front',
+  'dive/swim_1', 'dive/swim_2', 'dive/swim_3', 'dive/swim_4', 'dive/swim_5', 'dive/swim_6', 'dive/swim_7', 'dive/swim_8',
+  'dive/swim_big', 'dive/jelly', 'dive/urchin', 'dive/oxygen',
   'regions/city', 'regions/forest', 'regions/beach', 'regions/bay', 'regions/neon', 'regions/volcano', 'regions/snow',
 ]
 
