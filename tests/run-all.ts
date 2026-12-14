@@ -5,6 +5,7 @@ import { createMachine, frameFor, stepMachine } from '../src/games/characterMach
 import { DIVE_LEVELS } from '../src/games/dive/levels.ts'
 import { createDiveMachine, stepDiveMachine } from '../src/games/dive/machine.ts'
 import {
+  BUTTONS_H,
   FOX,
   HALF_WIDTH,
   LEDGE_HALF,
@@ -14,6 +15,7 @@ import {
   buildTrack as buildDive,
   createDive,
   diveMeters,
+  foxScreenY,
   pathX,
   tickDive,
 } from '../src/games/dive/sim.ts'
@@ -349,6 +351,8 @@ for (const game of GAME_IDS) {
       }
       assert.ok(worst <= 7, `Level ${level}: ein Kind brauchte ${worst} Versuche`)
       assert.ok(normalWins / runs >= 0.8, `Level ${level}: normal nur ${normalWins}/${runs}`)
+      // Kein Sprung in der Schwierigkeit: auch spätere Level gelingen oft gleich beim ersten Mal
+      assert.ok(first / runs >= 0.4, `Level ${level}: nur ${first}/${runs} Kinder beim ersten Mal`)
       if (level === 1) assert.ok(first / runs >= 0.9, `Level 1: nur ${first}/${runs} beim ersten Mal`)
     }
   })
@@ -535,8 +539,12 @@ test('Tauchen: in jeder Reihe ist eine Lücke deutlich breiter als Fynnox, der M
 
 test('Tauchen: man sieht jede Gefahr mindestens 0,85 Sekunden vorher', () => {
   for (const [i, def] of DIVE_LEVELS.entries()) {
-    const time = (VIEW_AHEAD - LEDGE_HALF - FOX.h) / def.v1
-    assert.ok(time >= 0.85, `Level ${i + 1}: nur ${time.toFixed(2)} s`)
+    // Frei sichtbar ist nur der Streifen zwischen Fynnox und den Pfeilknöpfen – auch auf kleinen Handys
+    for (const [w, h] of [[390, 844], [375, 667], [360, 640], [320, 568], [430, 932]]) {
+      const seen = Math.min(VIEW_AHEAD, (h - BUTTONS_H - foxScreenY(w, h)) / (w / (HALF_WIDTH * 2)))
+      const time = (seen - LEDGE_HALF - FOX.h) / def.v1
+      assert.ok(time >= 0.85, `Level ${i + 1} bei ${w}×${h}: nur ${time.toFixed(2)} s`)
+    }
   }
 })
 
@@ -574,6 +582,16 @@ function emptySea(level = 1) {
   tickDive(s, GO, 1 / 120)
   return s
 }
+
+test('Tauchen: wer das Ziel mit dem letzten Atemzug erreicht, hat gewonnen', () => {
+  const s = emptySea()
+  s.hearts = 1
+  s.oxygen = 1e-6
+  s.y = s.track.goalY - 0.001
+  tickDive(s, STILL, 1 / 120)
+  assert.equal(s.phase, 'won')
+  assert.equal(s.hits, 0)
+})
 
 test('Tauchen: leere Luft kostet ein Herz und füllt halb auf, eine Blase füllt nach', () => {
   const s = emptySea()

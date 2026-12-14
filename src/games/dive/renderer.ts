@@ -2,15 +2,15 @@ import { image } from '../../assets.ts'
 import { hexA, mix, sprite, spriteBottom } from '../draw.ts'
 import { mulberry32 } from '../rng.ts'
 import { THEMES, layer, paintBubble, paintGlow, paintGoal, paintLedge, paintRuins, paintWall, type Painted, type Theme } from './reef.ts'
-import { HALF_WIDTH, LOW_AIR, MAX_VX, VIEW_AHEAD, jellyX, type Current, type DiveSim, type Hazard, type Pickup } from './sim.ts'
+import { HALF_WIDTH, LOW_AIR, MAX_VX, foxScreenY, jellyX, type Current, type DiveSim, type Hazard, type Pickup } from './sim.ts'
 
 type Ctx = CanvasRenderingContext2D
 
 /** Wie stark sich jede Ebene mitbewegt (1 = Spielebene) */
 const SPEED = { far: 0.16, ruins: 0.45, fish: 0.7, front: 1.55 }
 const WALL_M = 13
-/** Platz der Pfeilknöpfe am unteren Rand */
-const BUTTONS = 130
+/** Tiefe der Wasseroberfläche (Fynnox startet schon darunter) */
+const SURFACE = -5.2
 
 interface Spark {
   x: number
@@ -60,6 +60,8 @@ export class DiveRenderer {
   }
 
   resize(w: number, h: number) {
+    // Beim App-Wechsel oder Drehen meldet der Browser kurz Größe 0 – dann gilt die alte weiter
+    if (w < 50 || h < 50) return
     this.dpr = Math.min(window.devicePixelRatio || 1, 2)
     this.w = w
     this.h = h
@@ -79,7 +81,7 @@ export class DiveRenderer {
   }
   /** Höhe von Fynnox im Bild; kurz vor dem Ziel sinkt er tiefer, damit das Schatztor ins Bild kommt */
   private foxY(s: DiveSim) {
-    const base = Math.max(205, Math.min(this.h * 0.34, this.h - BUTTONS - VIEW_AHEAD * this.u - this.u))
+    const base = foxScreenY(this.w, this.h)
     const t = Math.min(1, Math.max(0, (s.y - (s.track.goalY - 5)) / 5))
     return base + (this.h * 0.56 - base) * t * t * (3 - 2 * t)
   }
@@ -217,6 +219,7 @@ export class DiveRenderer {
   // ---------- Bild ----------
 
   render(s: DiveSim, dt: number) {
+    if (!this.w) return
     if (this.mood !== s.def.mood) this.prepare(s)
     this.prepareBackdrop()
     this.paintAhead(s)
@@ -237,7 +240,7 @@ export class DiveRenderer {
     this.drawRuins(s)
     this.drawFish(s)
     this.drawAmbientBubbles(s, 0.8, 9, 0.5)
-    this.drawSurface(sy(-5.2))
+    this.drawSurface(sy(SURFACE))
     for (const c of s.track.currents) this.drawCurrent(c, sy)
     this.drawWalls(s, fy)
     this.drawGoal(s, sy)
@@ -381,9 +384,14 @@ export class DiveRenderer {
     const size = WALL_M * u
     const top = s.y * u - fy
     // Das Riff beginnt erst unter der Wasseroberfläche
-    for (let i = Math.max(0, Math.floor(top / size)); i * size - top < this.h; i++) {
+    const surface = (SURFACE + 0.2) * u - top
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(-40, surface, w + 80, this.h - surface + 40)
+    ctx.clip()
+    for (let i = Math.max(-1, Math.floor(top / size)); i * size - top < this.h; i++) {
       const y = i * size - top
-      const left = this.walls[i % 3]
+      const left = this.walls[(i + 3) % 3]
       const right = this.walls[(i + 1) % 3]
       ctx.drawImage(left.img, -u * 0.1, y, left.w, left.h)
       ctx.save()
@@ -398,6 +406,7 @@ export class DiveRenderer {
         this.drawKelp(x, y + size * ((k + 0.7) / 4), u * (2.2 + rng() * 1.4), rng() * 6, side)
       }
     }
+    ctx.restore()
   }
 
   private drawKelp(x: number, y: number, len: number, seed: number, side: number) {

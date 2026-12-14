@@ -1,5 +1,13 @@
 # Projektstand Fynnox World
 
+## 14.12.2026 – Tauchen nachgebessert (Marcel am Abend: „bitte live speichern“)
+- Level 8–12 waren für Kinder zu schwer. Jetzt steigt die Schwierigkeit gleichmäßig: etwas langsamer, größere Lücken, nach einer Strömung mehr ruhiges Wasser, kurz vor dem Ziel keine Strömung mehr
+- Wer das Ziel mit dem letzten Atemzug erreicht, hat gewonnen. Ein Pfeil hat sofort Vorrang vor dem Nachschwimmen zum Finger
+- Korallenwand beginnt sauber an der Wasseroberfläche; beim App-Wechsel oder Drehen bleibt das Bild erhalten
+- **Gemessen (200 Läufe je Level):** „Kind“ schafft es beim ersten Mal in Level 1–7 zu 83–96 %, in Level 8–12 zu 67–79 % (vorher 9–26 %), nie mehr als 5 Versuche
+- Neuer Test für alle Spiele: mindestens 40 % der „Kinder“ schaffen jedes Level beim ersten Mal – gilt auch für die Kristallhöhle
+- 48 Tests grün; Level 8 (390×844) und Level 12 (375×667) im Browser bis ins Ziel gespielt. **Nicht geprüft:** echtes iPhone, echte Kinder
+
 ## 14.12.2026 – Kristallhöhle (ANGEFANGEN, noch nicht spielbar, nirgends eingebunden)
 **Von Marcel entschieden (14.12.):** Fynnox klettert **nach oben** zum Höhlenausgang. Auf dem Brett kommt die Höhle ins **Vulkanreich** (ersetzt dort die Tempel-Flucht).
 

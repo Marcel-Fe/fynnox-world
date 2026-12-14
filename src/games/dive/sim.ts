@@ -9,6 +9,9 @@ export const HALF_WIDTH = 5
 export const SWIM_LIMIT = 4.1
 /** Auch auf kleinen Handys (iPhone SE) sieht man mindestens so weit unter Fynnox, ehe die Knöpfe beginnen */
 export const VIEW_AHEAD = 8
+/** Bildpunkte, die oben die Anzeige und unten die Pfeilknöpfe brauchen */
+export const HUD_H = 205
+export const BUTTONS_H = 130
 /** halbe Trefferfläche – deutlich kleiner als das Bild von Fynnox */
 export const FOX = { w: 0.6, h: 0.5 }
 export const LEDGE_HALF = 0.55
@@ -118,7 +121,9 @@ export function buildTrack(level: number): Track {
       continue
     }
     if (bag.length === 0) bag = shuffle([...def.rows, ...def.rows], rng)
-    const row = bag.pop()!
+    const drawn = bag.pop()!
+    // Kurz vor dem Ziel keine Strömung mehr: der Felsen danach stünde zu nah am Tor
+    const row: RowKind = drawn === 'current' && y + v * 2 > def.goalM - 10 ? 'ledge' : drawn
     const prev = path[path.length - 1]
     // Meist wechselt die Lücke die Seite – wer nur geradeaus taucht, kommt nicht weit
     if (rng() < 0.75) side = side < 0 ? 1 : -1
@@ -130,7 +135,8 @@ export function buildTrack(level: number): Track {
       const dir = rng() < 0.5 ? -1 : 1
       const h = v * 0.9
       currents.push({ y, h, dir })
-      y += h + v * 0.5
+      // Danach ruhiges Wasser: erst fangen, dann ausweichen
+      y += h + v * 1.1
     }
     // Weg zur neuen Lücke muss gemütlich zu schaffen sein
     const time = (y - prev.y - 2.9) / v
@@ -347,8 +353,8 @@ export function tickDive(s: DiveSim, input: Input, dt: number): void {
   const before = s.oxygen
   s.oxygen = Math.max(0, s.oxygen - dt / s.def.air)
   if (before >= LOW_AIR && s.oxygen < LOW_AIR) s.events.push('lowair')
-  // Leer heißt: ein Herz weg und wieder halb voll – nie sofort vorbei, nie zwei Herzen auf einmal
-  if (s.phase === 'running' && s.oxygen <= 0 && s.invulnerable <= 0) {
+  // Leer heißt: ein Herz weg und wieder halb voll – nie sofort vorbei, nie zwei Herzen auf einmal, nie mehr im Ziel
+  if (s.phase === 'running' && s.y < s.track.goalY && s.oxygen <= 0 && s.invulnerable <= 0) {
     s.events.push('noair')
     s.oxygen = 0.5
     hit(s)
@@ -363,6 +369,15 @@ export function tickDive(s: DiveSim, input: Input, dt: number): void {
     { pickup: gotItem, oxygen: gotAir, hit: s.events.includes('hit'), finished: s.phase === 'won' },
     dt,
   )
+}
+
+/**
+ * Wie hoch steht Fynnox im Bild? So, dass zwischen ihm und den Knöpfen möglichst `VIEW_AHEAD` Meter zu sehen sind,
+ * aber nie hinter der Anzeige oben.
+ */
+export function foxScreenY(w: number, h: number): number {
+  const u = w / (HALF_WIDTH * 2)
+  return Math.max(HUD_H, Math.min(h * 0.34, h - BUTTONS_H - VIEW_AHEAD * u - u))
 }
 
 export function diveMeters(s: DiveSim): number {

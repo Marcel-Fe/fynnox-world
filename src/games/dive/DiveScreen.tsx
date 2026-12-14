@@ -51,7 +51,9 @@ export function DiveScreen({ level, origin, onExit }: { level: number; origin: '
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const dir = KEYS[e.code]
-      if (dir && !e.repeat) held.current.set(e.code, dir)
+      if (!dir || e.repeat) return
+      coast.current = null
+      held.current.set(e.code, dir)
     }
     const up = (e: KeyboardEvent) => {
       held.current.delete(e.code)
@@ -106,6 +108,7 @@ export function DiveScreen({ level, origin, onExit }: { level: number; origin: '
         onPointerDown={(e) => {
           e.preventDefault()
           e.currentTarget.setPointerCapture(e.pointerId)
+          coast.current = null
           held.current.set(`p${e.pointerId}`, dir)
         }}
         onPointerUp={release}
