@@ -79,7 +79,7 @@ export class DiveRenderer {
   }
   /** Höhe von Fynnox im Bild; kurz vor dem Ziel sinkt er tiefer, damit das Schatztor ins Bild kommt */
   private foxY(s: DiveSim) {
-    const base = Math.max(175, Math.min(this.h * 0.34, this.h - BUTTONS - VIEW_AHEAD * this.u - this.u))
+    const base = Math.max(205, Math.min(this.h * 0.34, this.h - BUTTONS - VIEW_AHEAD * this.u - this.u))
     const t = Math.min(1, Math.max(0, (s.y - (s.track.goalY - 5)) / 5))
     return base + (this.h * 0.56 - base) * t * t * (3 - 2 * t)
   }
@@ -98,6 +98,21 @@ export class DiveRenderer {
     this.frontWeed = paintFrontWeed(u, theme)
     this.dusk = theme.dark > 0 ? paintDusk(w, h, theme) : null
     this.backdrop = []
+  }
+
+  private ledgeArt(h: Extract<Hazard, { kind: 'ledge' }>): Painted {
+    let art = this.ledges.get(h)
+    if (!art) {
+      art = paintLedge(h.side < 0 ? h.edge + HALF_WIDTH : HALF_WIDTH - h.edge, this.u, this.dpr, this.theme, Math.floor(h.y * 10) + h.side)
+      this.ledges.set(h, art)
+    }
+    return art
+  }
+
+  /** Felsen schon malen, bevor sie gebraucht werden: je Bild einen, meist noch vor dem Start */
+  private paintAhead(s: DiveSim) {
+    const next = s.track.hazards.find((h) => h.kind === 'ledge' && h.y > s.y && !this.ledges.has(h))
+    if (next?.kind === 'ledge') this.ledgeArt(next)
   }
 
   /** Ebenen-Bilder weich ausblenden, damit sie ohne Naht ineinander übergehen */
@@ -204,6 +219,7 @@ export class DiveRenderer {
   render(s: DiveSim, dt: number) {
     if (this.mood !== s.def.mood) this.prepare(s)
     this.prepareBackdrop()
+    this.paintAhead(s)
     const { ctx, dpr } = this
     this.time += dt
     const fy = this.foxY(s)
@@ -473,11 +489,7 @@ export class DiveRenderer {
       return
     }
     if (h.kind === 'ledge') {
-      let art = this.ledges.get(h)
-      if (!art) {
-        art = paintLedge(h.side < 0 ? h.edge + HALF_WIDTH : HALF_WIDTH - h.edge, u, this.dpr, this.theme, Math.floor(h.y * 10) + h.side)
-        this.ledges.set(h, art)
-      }
+      const art = this.ledgeArt(h)
       ctx.save()
       ctx.translate(this.px(h.edge), y)
       if (h.side > 0) ctx.scale(-1, 1)

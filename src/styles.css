@@ -1476,6 +1476,11 @@ img {
 }
 
 /* Tauchen: Luftvorrat */
+/* Startkarte unter Fynnox, damit man ihn sieht */
+.dive-game .temple-ready {
+  top: 45%;
+}
+
 .air-bar {
   display: flex;
   align-items: center;
