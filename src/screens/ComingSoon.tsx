@@ -5,7 +5,7 @@ import { Button, WoodSign } from '../ui/ui.tsx'
 const TEXT: Record<string, { title: string; icon: string; text: string }> = {
   karts: { title: 'Karts', icon: 'ui/tab_karts', text: 'Hier baust du bald eigene Karts für Rennen durch die Regionen.' },
   characters: { title: 'Charaktere', icon: 'ui/tab_characters', text: 'Bald: Fynnox verbessern (Abenteuer, Tempo, Mut, Geschick), Outfits ausrüsten und neue Freunde freischalten.' },
-  shop: { title: 'Shop', icon: 'ui/tab_shop', text: 'Bald tauschst du hier Münzen und Kristalle gegen Outfits und Truhen – nur mit Spielwährung.' },
+  shop: { title: 'Shop', icon: 'ui/tab_shop', text: 'Bald tauschst du hier Münzen und Kristalle gegen Outfits – nur mit Spielwährung.' },
   collection: { title: 'Sammlung', icon: 'ui/chest', text: 'Bald siehst du hier alle Truhen, Kartenstücke, Statuen und Abzeichen auf einen Blick.' },
 }
 

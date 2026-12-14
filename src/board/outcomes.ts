@@ -17,7 +17,7 @@ export const EVENT_CARDS: (EventCard & { weight: number })[] = [
   { id: 'tailwind', weight: 3, title: 'Rückenwind!', text: 'Eine warme Brise trägt dich 2 Felder weiter.', icon: 'wind', move: 2 },
   { id: 'coins', weight: 4, title: 'Glänzender Fund', text: 'Unter einem Stein liegen verlorene Pfoten-Münzen.', icon: 'gift', reward: { coins: 25, xp: 10 } },
   { id: 'vein', weight: 3, title: 'Kristallader', text: 'In der Felswand funkelt es lila!', icon: 'crystal', reward: { crystals: 2, xp: 10 } },
-  { id: 'map', weight: 2, title: 'Kartenstück!', text: 'Ein Stück der alten Schatzkarte – sammle sie alle.', icon: 'map', reward: { mapPieces: 1, xp: 15 } },
+  { id: 'map', weight: 2, title: 'Kartenstück!', text: 'Ein Stück der alten Schatzkarte!', icon: 'map', reward: { mapPieces: 1, xp: 15 } },
   { id: 'trader', weight: 2, title: 'Freundlicher Händler', text: 'Ein Wanderer schenkt dir einen Energie-Snack.', icon: 'energy', reward: { energy: 1, xp: 5 } },
   { id: 'shortcut', weight: 2, title: 'Abkürzung', text: 'Über die Hängebrücke geht es 3 Felder schneller.', icon: 'bridge', move: 3 },
   { id: 'mud', weight: 2, title: 'Matschpfütze', text: 'Platsch! Du rutschst 1 Feld zurück.', icon: 'mud', move: -1 },

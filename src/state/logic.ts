@@ -1,4 +1,5 @@
-import { REGIONS } from '../board/board.ts'
+import { FIELDS, LAST_FIELD, REGIONS, regionIndex } from '../board/board.ts'
+import { LEVEL_COUNT, newProgress, type GameProgress } from '../games/levels.ts'
 import type { PlayerState, RegionId, RegionProgress, Reward } from './types.ts'
 
 export const ENERGY_MAX = 5
@@ -9,7 +10,7 @@ export function initialState(now: number): PlayerState {
     REGIONS.map((r, i) => [r.id, { unlocked: i === 0, completed: false }]),
   ) as Record<RegionId, RegionProgress>
   return {
-    version: 1,
+    version: 2,
     playerLevel: 1,
     xp: 0,
     coins: 100,
@@ -17,13 +18,18 @@ export function initialState(now: number): PlayerState {
     energy: ENERGY_MAX,
     energyUpdatedAt: now,
     boardPosition: 0,
+    pending: null,
+    freeRoll: false,
+    journey: 1,
+    games: { temple: newProgress(), hover: newProgress() },
+    runLoot: null,
     regionProgress,
     unlockedCharacters: ['fynnox'],
     outfits: { owned: ['explorer'], equipped: 'explorer' },
     collection: { mapPieces: 0, worldTokens: 0, chestsOpened: 0, badges: [] },
     dailyRewards: { lastClaimDay: '', streak: 0 },
     settings: { sound: true, haptics: true },
-    stats: { templeBest: 0, templeRuns: 0 },
+    stats: { templeBest: 0, templeRuns: 0, hoverBest: 0, hoverRuns: 0 },
   }
 }
 
@@ -98,6 +104,53 @@ export function completeRegion(s: PlayerState, id: RegionId): PlayerState {
   if (nextRegion) regionProgress[nextRegion.id] = { ...regionProgress[nextRegion.id], unlocked: true }
   const badges = s.collection.badges.includes(id) ? s.collection.badges : [...s.collection.badges, id]
   return { ...s, regionProgress, collection: { ...s.collection, badges } }
+}
+
+/** Alle Regionen geschafft und Fynnox steht am letzten Ziel: Zeit für eine neue Weltreise. */
+export function journeyDone(s: PlayerState): boolean {
+  return s.boardPosition === LAST_FIELD && s.pending === null && s.regionProgress[REGIONS[REGIONS.length - 1].id].completed
+}
+
+/** Von vorn über die Karte: Regionen bleiben offen, ihre Ziele zählen wieder neu. */
+export function startNewJourney(s: PlayerState): PlayerState {
+  const regionProgress = Object.fromEntries(REGIONS.map((r) => [r.id, { unlocked: true, completed: false }])) as Record<RegionId, RegionProgress>
+  return { ...s, boardPosition: 0, regionProgress, journey: s.journey + 1 }
+}
+
+function cleanProgress(p: Partial<GameProgress> | undefined): GameProgress {
+  const base = newProgress()
+  if (!p) return base
+  const stars = base.stars.map((_, i) => p.stars?.[i] ?? 0)
+  return { ...base, ...p, stars, unlocked: Math.min(LEVEL_COUNT, Math.max(1, p.unlocked ?? 1)) }
+}
+
+/**
+ * Macht aus einem gespeicherten (auch älteren) Stand einen vollständigen.
+ * Repariert zugleich Stände, in denen ein Regionsziel verloren ging: Wer schon
+ * weiter ist, hat alle Regionen davor geschafft; wer auf dem Ziel steht, bekommt es.
+ */
+export function normalizeSave(saved: Partial<PlayerState>, now: number): PlayerState {
+  const base = initialState(now)
+  let s: PlayerState = {
+    ...base,
+    ...saved,
+    version: 2,
+    collection: { ...base.collection, ...saved.collection },
+    dailyRewards: { ...base.dailyRewards, ...saved.dailyRewards },
+    settings: { ...base.settings, ...saved.settings },
+    stats: { ...base.stats, ...saved.stats },
+    regionProgress: { ...base.regionProgress, ...saved.regionProgress },
+    games: { temple: cleanProgress(saved.games?.temple), hover: cleanProgress(saved.games?.hover) },
+  }
+  s.boardPosition = Math.min(LAST_FIELD, Math.max(0, Math.floor(s.boardPosition) || 0))
+  const field = FIELDS[s.boardPosition]
+  const here = regionIndex(field.region)
+  for (const r of REGIONS.slice(0, here)) {
+    if (!s.regionProgress[r.id].completed) s = completeRegion(s, r.id)
+  }
+  if (field.type === 'goal' && !s.regionProgress[field.region].completed) s = { ...s, pending: { kind: 'goal' } }
+  if (s.runLoot) s = { ...applyReward(s, s.runLoot).state, runLoot: null }
+  return s
 }
 
 /** 7-Tage-Kreis der täglichen Belohnung. */

@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { FIELDS, LAST_FIELD, REGIONS, moveBack, moveForward, movePath, regionFields } from '../src/board/board.ts'
 import { courageHit, courageZone, needleAt, resolveField } from '../src/board/outcomes.ts'
 import { createMachine, frameFor, stepMachine } from '../src/games/characterMachine.ts'
-import { GOAL_X, GROUND, createSim, meters, playerBox, runReward, speedAt, tick } from '../src/games/temple/sim.ts'
+import { buildTrack as buildHover, createHover, hoverMeters, speedAt as hoverSpeed, tickHover } from '../src/games/hover/sim.ts'
+import { HOVER_LEVELS } from '../src/games/hover/levels.ts'
+import { createHoverMachine, stepHoverMachine } from '../src/games/hover/machine.ts'
+import { LEVEL_COUNT, bonusHearts, newProgress, nextLevel, recordFail, recordWin, starsForHits } from '../src/games/levels.ts'
+import { runReward } from '../src/games/reward.ts'
+import { TEMPLE_LEVELS } from '../src/games/temple/levels.ts'
+import { GROUND, buildTrack, createSim, meters, playerBox, speedAt, tick, viewAhead } from '../src/games/temple/sim.ts'
+import { PLAY, SKILLS, attemptsToClear } from './human.ts'
 import {
   ENERGY_MAX,
   ENERGY_REFILL_MS,
@@ -10,8 +17,11 @@ import {
   claimDaily,
   completeRegion,
   initialState,
+  journeyDone,
+  normalizeSave,
   refreshEnergy,
   spendEnergy,
+  startNewJourney,
   xpForLevel,
 } from '../src/state/logic.ts'
 
@@ -178,61 +188,280 @@ test('Zustandsmaschine: Rutschablauf start → loop → end → run', () => {
   assert.ok(frameFor(m).startsWith('run_'))
 })
 
+// ---------- Weiterkommen auf dem Brett ----------
+test('Spielstand 0.1 wird übernommen: Münzen, Ort und Regionen bleiben', () => {
+  const { pending: _p, games: _g, journey: _j, freeRoll: _f, ...rest } = initialState(0)
+  const old = { ...rest, version: 1, coins: 777, boardPosition: 4, stats: { templeBest: 312, templeRuns: 5 } }
+  const s = normalizeSave(old as never, 0)
+  assert.equal(s.coins, 777)
+  assert.equal(s.boardPosition, 4)
+  assert.equal(s.stats.templeBest, 312)
+  assert.equal(s.stats.hoverBest, 0)
+  assert.equal(s.games.temple.unlocked, 1)
+  assert.equal(s.games.hover.stars.length, LEVEL_COUNT)
+  assert.equal(s.pending, null)
+})
+
+test('verlorenes Regionsziel wird repariert', () => {
+  const beach = regionFields('beach')[2].index
+  const s = normalizeSave({ boardPosition: beach }, 0)
+  assert.ok(s.regionProgress.city.completed && s.regionProgress.forest.completed)
+  assert.ok(s.regionProgress.beach.unlocked)
+  const onGoal = normalizeSave({ boardPosition: regionFields('city').at(-1)!.index }, 0)
+  assert.deepEqual(onGoal.pending, { kind: 'goal' })
+})
+
+test('offene Feldwirkung übersteht Speichern und Laden', () => {
+  const s = { ...initialState(0), boardPosition: 2, pending: resolveField(FIELDS[2], () => 0.5) }
+  assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s)), 0).pending, s.pending)
+})
+
+test('Beute einer abgebrochenen Partie kommt beim nächsten Öffnen genau einmal an', () => {
+  const s = normalizeSave({ coins: 50, runLoot: { coins: 12, crystals: 2 } }, 0)
+  assert.equal(s.coins, 62)
+  assert.equal(s.runLoot, null)
+  assert.equal(normalizeSave(s, 0).coins, 62)
+  assert.equal(runReward({ won: false, meters: 0, coins: 0, crystals: 0, chests: 0 }).xp, 0)
+})
+
+test('nach der letzten Region beginnt eine neue Weltreise', () => {
+  let s = { ...initialState(0), boardPosition: LAST_FIELD }
+  assert.ok(!journeyDone(s))
+  for (const r of REGIONS) s = completeRegion(s, r.id)
+  assert.ok(journeyDone(s))
+  const n = startNewJourney(s)
+  assert.equal(n.boardPosition, 0)
+  assert.equal(n.journey, 2)
+  assert.ok(REGIONS.every((r) => n.regionProgress[r.id].unlocked && !n.regionProgress[r.id].completed))
+  assert.equal(n.collection.badges.length, REGIONS.length)
+  assert.ok(!journeyDone(n))
+})
+
+test('500 ganze Weltreisen: kein Feld hält auf, jede Region wird abgeschlossen', () => {
+  let seed = 4711
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let run = 0; run < 500; run++) {
+    let s = initialState(0)
+    let rolls = 0
+    while (!journeyDone(s)) {
+      assert.ok(++rolls < 400, `hängt auf Feld ${s.boardPosition}`)
+      const land = (pos: number) => {
+        s = { ...s, boardPosition: pos }
+        const f = FIELDS[pos]
+        assert.ok(s.regionProgress[f.region].unlocked, `Feld ${pos} liegt in gesperrter Region`)
+        const o = resolveField(f, rng)
+        if (o.kind === 'goal') s = completeRegion(s, f.region)
+        if (o.kind === 'courage' && rng() < 0.5) s = { ...s, boardPosition: moveBack(pos, o.failBack) }
+        if (o.kind === 'event' && o.card.move) {
+          const to = o.card.move > 0 ? moveForward(pos, o.card.move) : moveBack(pos, -o.card.move)
+          if (to > pos) land(to)
+          else s = { ...s, boardPosition: to }
+        }
+      }
+      const path = movePath(s.boardPosition, 1 + Math.floor(rng() * 6))
+      land(path.at(-1) ?? s.boardPosition)
+    }
+  }
+})
+
+// ---------- Level-Regeln ----------
+test('Level: Sieg öffnet das nächste, Sterne werden nie weniger', () => {
+  assert.deepEqual([0, 1, 2, 5].map((h) => starsForHits(h)), [3, 2, 1, 1])
+  assert.equal(starsForHits(0, true), 2)
+  const a = recordWin(newProgress(), 1, 3)
+  assert.ok(a.firstClear && a.unlockedNew)
+  assert.equal(a.progress.unlocked, 2)
+  assert.equal(nextLevel(a.progress), 2)
+  const b = recordWin(a.progress, 1, 1)
+  assert.equal(b.progress.stars[0], 3)
+  assert.ok(!b.firstClear && !b.unlockedNew)
+  let p = newProgress()
+  for (let l = 1; l <= LEVEL_COUNT; l++) p = recordWin(p, l, l === 4 ? 1 : 3).progress
+  assert.equal(p.unlocked, LEVEL_COUNT)
+  assert.equal(nextLevel(p), 4)
+})
+
+test('Level: Hilfsherz nach 2 und 4 Fehlversuchen, weg nach dem Sieg', () => {
+  let p = newProgress()
+  const seen = [bonusHearts(p, 1)]
+  for (let i = 0; i < 4; i++) {
+    p = recordFail(p, 1)
+    seen.push(bonusHearts(p, 1))
+  }
+  assert.deepEqual(seen, [0, 0, 1, 1, 2])
+  assert.equal(bonusHearts(p, 2), 0)
+  assert.equal(bonusHearts(recordWin(p, 1, 1).progress, 1), 0)
+})
+
+test('beide Spiele haben 12 Level, die von Anfang bis Ende länger und schneller werden', () => {
+  for (const list of [TEMPLE_LEVELS, HOVER_LEVELS]) {
+    assert.equal(list.length, LEVEL_COUNT)
+    for (let i = 1; i < list.length; i++) {
+      assert.ok(list[i].goalM > list[i - 1].goalM)
+      assert.ok(list[i].v1 > list[i - 1].v1)
+    }
+  }
+})
+
+// ---------- Spielbarkeit mit menschlichen Fehlern ----------
+for (const game of ['temple', 'hover'] as const) {
+  test(`${game}: jedes Level ist auch für Kinder schaffbar, Level 1 fast immer sofort`, () => {
+    const [, normal, kid] = SKILLS
+    const runs = 24
+    for (let level = 1; level <= LEVEL_COUNT; level++) {
+      let first = 0
+      let normalWins = 0
+      let worst = 0
+      for (let i = 1; i <= runs; i++) {
+        const n = attemptsToClear(game, level, kid, i)
+        if (n === 1) first++
+        worst = Math.max(worst, n)
+        if (PLAY[game](level, normal, i).won) normalWins++
+      }
+      assert.ok(worst <= 7, `Level ${level}: ein Kind brauchte ${worst} Versuche`)
+      assert.ok(normalWins / runs >= 0.8, `Level ${level}: normal nur ${normalWins}/${runs}`)
+      if (level === 1) assert.ok(first / runs >= 0.9, `Level 1: nur ${first}/${runs} beim ersten Mal`)
+    }
+  })
+}
+
 // ---------- Tempel-Flucht ----------
-/** Bot mit Vorausschau: springt/rutscht rechtzeitig. Beweist, dass jede Strecke fair ist. */
-function botRun(seed: number) {
-  const s = createSim(seed)
+/** Bot mit Vorausschau: springt/rutscht rechtzeitig. Beweist, dass 3 Sterne möglich sind. */
+function botRun(level: number, fromFlag = false) {
+  const s = createSim(level, { fromFlag })
   const dt = 1 / 60
   tick(s, { jump: true, slide: false }, dt) // Start
   let guard = 0
   while (s.phase === 'running' && guard++ < 60 * 200) {
     const box = playerBox(s)
-    const v = speedAt(s.x)
+    const v = speedAt(s.x, s.def)
     const next = s.level.hazards.find((h) => h.x + h.w > box.left)
     let jump = false
     let slide = false
     if (next) {
       const dist = next.x - box.right
       if (next.kind === 'barrier') slide = dist < v * 0.16 && dist > -next.w
-      else {
-        const lead = next.kind === 'gap' ? 0.2 : 0.3
-        jump = s.onGround && dist < v * lead && dist > -20
-      }
+      else jump = s.onGround && dist < v * (next.kind === 'gap' ? 0.2 : 0.3) && dist > -20
     }
     tick(s, { jump, slide }, dt)
   }
   return s
 }
 
-test('Tempel-Flucht: Bot schafft 25 Zufallsstrecken ohne Treffer', () => {
-  for (let seed = 1; seed <= 25; seed++) {
-    const s = botRun(seed)
-    assert.equal(s.phase, 'won', `Strecke ${seed}: ${s.phase} bei ${meters(s)} m`)
-    assert.equal(s.hearts, 3, `Strecke ${seed}: Treffer bei fairem Spiel`)
-    assert.ok(s.coins > 20, `Strecke ${seed}: zu wenig Münzen (${s.coins})`)
+test('Tempel-Flucht: jedes Level ist ohne Treffer möglich, auch ab der Fahne', () => {
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    for (const fromFlag of [false, true]) {
+      const s = botRun(level, fromFlag)
+      assert.equal(s.phase, 'won', `Level ${level}: ${s.phase} bei ${meters(s)} m`)
+      assert.equal(s.hits, 0, `Level ${level}: Treffer bei fairem Spiel`)
+    }
   }
 })
 
+test('Tempel-Flucht: man sieht jedes Hindernis mindestens 0,85 Sekunden vorher', () => {
+  // schmalstes gängiges Handyformat (iPhone, 390 × 844)
+  for (const [i, def] of TEMPLE_LEVELS.entries()) {
+    const time = viewAhead() / def.v1
+    assert.ok(time >= 0.85, `Level ${i + 1}: nur ${time.toFixed(2)} s`)
+  }
+})
+
+test('Tempel-Flucht: gedrückt halten rutscht weiter, Antippen in der Luft zählt nach der Landung', () => {
+  const dt = 1 / 120
+  const s = createSim(1)
+  s.level.hazards = []
+  tick(s, { jump: true, slide: false }, dt)
+  for (let i = 0; i < 40; i++) tick(s, { jump: false, slide: false }, dt)
+  assert.ok(!s.onGround)
+  tick(s, { jump: false, slide: true, slideHeld: true }, dt)
+  for (let i = 0; i < 240; i++) tick(s, { jump: false, slide: false, slideHeld: true }, dt)
+  assert.ok(s.onGround && s.slideLeft > 0, 'rutscht nach 2 Sekunden Halten nicht mehr')
+  for (let i = 0; i < 30; i++) tick(s, { jump: false, slide: false }, dt)
+  assert.equal(s.slideLeft, 0)
+})
+
 test('Tempel-Flucht: wer nichts tut, wird vom Felsen erwischt – Beute bleibt', () => {
-  const s = createSim(3)
+  const s = createSim(6)
   tick(s, { jump: true, slide: false }, 1 / 60)
   let guard = 0
   while (s.phase === 'running' && guard++ < 60 * 200) tick(s, { jump: false, slide: false }, 1 / 60)
   assert.equal(s.phase, 'caught')
-  const r = runReward(s)
-  assert.ok(r.coins >= s.coins)
+  const r = runReward({ won: false, meters: meters(s), coins: s.coins, crystals: s.crystals, chests: s.chests })
+  assert.ok(r.coins! >= s.coins)
   assert.equal(r.energy, 0)
 })
 
-test('Tempel-Flucht: Strecke hat Truhen, Checkpoint, Kristalle und alle Hindernisarten', () => {
-  const s = createSim(7)
-  const kinds = new Set(s.level.hazards.map((h) => h.kind))
-  for (const k of ['spikes', 'crate', 'barrier', 'gap']) assert.ok(kinds.has(k as never), `fehlt: ${k}`)
-  assert.equal(s.level.pickups.filter((p) => p.kind === 'chest').length, 2)
-  assert.equal(s.level.pickups.filter((p) => p.kind === 'flag').length, 1)
-  assert.ok(s.level.pickups.some((p) => p.kind === 'crystal'))
-  assert.ok(s.level.hazards.every((h) => h.x < GOAL_X))
-  assert.equal(s.y, GROUND)
+test('Tempel-Flucht: jede Strecke hat Truhen und Fahne, zeigt nur angekündigte Hindernisse', () => {
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    const t = buildTrack(level)
+    const kinds = new Set(t.hazards.map((h) => h.kind))
+    assert.deepEqual([...kinds].sort(), [...TEMPLE_LEVELS[level - 1].kinds].sort(), `Level ${level}`)
+    assert.equal(t.pickups.filter((p) => p.kind === 'chest').length, 2)
+    assert.equal(t.pickups.filter((p) => p.kind === 'flag').length, 1)
+    assert.ok(t.hazards.every((h) => h.x < t.goalX))
+  }
+  assert.equal(createSim(7).y, GROUND)
+})
+
+// ---------- Hoverboard-Rush ----------
+test('Hoverboard: nie sind alle Spuren zu, jede Strecke hat Boost, Truhen und Fahne', () => {
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    const t = buildHover(level)
+    for (const o of t.obstacles) {
+      const blocks = t.obstacles.filter((b) => b.kind === 'block' && Math.abs(b.z - o.z) < 3)
+      assert.ok(new Set(blocks.map((b) => b.lane)).size <= 2, `Level ${level}: Reihe bei ${o.z} zu`)
+    }
+    for (const [kind, n] of [['boost', 2], ['chest', 2], ['flag', 1]] as const) {
+      assert.equal(t.pickups.filter((p) => p.kind === kind).length, n, `Level ${level}: ${kind}`)
+    }
+    const zs = [...new Set(t.obstacles.map((o) => o.z))]
+    for (let i = 1; i < zs.length; i++) {
+      const time = (zs[i] - zs[i - 1]) / hoverSpeed(zs[i], HOVER_LEVELS[level - 1])
+      assert.ok(time > 0.78, `Level ${level}: nur ${time.toFixed(2)} s zwischen zwei Reihen`)
+    }
+  }
+})
+
+test('Hoverboard: jedes Level ist ohne Treffer möglich', () => {
+  const perfect = { name: 'perfekt', jitter: 0, miss: 0, react: 0.2 }
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    const r = PLAY.hover(level, perfect, 1)
+    assert.ok(r.won && r.hits === 0, `Level ${level}: ${r.hits} Treffer, ${JSON.stringify(r.hitsBy)}`)
+  }
+})
+
+test('Hoverboard: Kisten kosten ein Herz, im Boost fliegen sie weg', () => {
+  const run = (boost: number) => {
+    const s = createHover(1)
+    s.track.obstacles = [{ kind: 'block', z: 20, lane: 0, smashedAt: -1 }]
+    s.track.pickups = []
+    tickHover(s, { left: false, right: false, jump: true }, 1 / 60)
+    s.boost = boost
+    while (s.z < 30) tickHover(s, { left: false, right: false, jump: false }, 1 / 60)
+    return s
+  }
+  assert.equal(run(0).hits, 1)
+  const b = run(3)
+  assert.equal(b.hits, 0)
+  assert.ok(b.track.obstacles[0].smashedAt > 0)
+  assert.ok(hoverMeters(b) >= 30)
+})
+
+test('Hoverboard-Zustände: schweben → links → schweben → Sprung → Landung → Boost', () => {
+  let m = createHoverMachine()
+  const seen: string[] = [m.state]
+  const step = (over: object, dt = 0.1) => {
+    m = stepHoverMachine(m, { onGround: true, steer: 0, boosting: false, hit: false, finished: false, ...over }, dt)
+    if (seen.at(-1) !== m.state) seen.push(m.state)
+  }
+  step({ steer: -1 })
+  step({})
+  step({ onGround: false })
+  step({})
+  step({})
+  step({})
+  step({ boosting: true })
+  assert.deepEqual(seen, ['hover_idle', 'left', 'hover_idle', 'jump', 'landing', 'hover_idle', 'boost'])
 })
 
 console.log(`\n${passed} Tests bestanden, ${failures.length} fehlgeschlagen`)

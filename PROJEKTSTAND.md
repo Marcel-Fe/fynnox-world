@@ -1,5 +1,22 @@
 # Projektstand Fynnox World
 
+## 14.12.2026 – Version 0.2 (lokal fertig, noch NICHT veröffentlicht)
+Auftrag Marcel: „dass die Spiele sich sehr schön spielen lassen … dass man in den Levels auch weiterkommt“.
+
+**Gemessen, was an 0.1 nicht stimmte:** Kinder-Testspieler schaffte die Tempel-Flucht nur in 31 % der Läufe (alter Bot reagierte bildgenau und bewies nur Machbarkeit). Auf dem Handy war ein Hindernis erst rund eine halbe Sekunde vorher zu sehen. Es gab keine Level. Brett: Ziel per „Rückenwind“ erreicht → Region nie abgeschlossen; App zu während des Zugs → Feldwirkung weg; nach der letzten Region ging es nicht weiter.
+
+**Neu**
+- 12 Level je Spiel mit Sternen, Level-Auswahl, „Nächstes Level“, Geschenk beim ersten Mal, Hilfsherzen, „Ab der Fahne weiter“
+- Tempel-Flucht: Kamera weiter weg (mind. 0,85 s Sicht), Rutschen halten, Eingaben werden gemerkt, Tippen/Wischen reagiert sofort, vier Tageszeiten
+- Hoverboard-Rush: 3 Spuren, Kisten/Hürden/Laser, Boost, Truhen, Fahne, Wischen/Tippen/Tasten; auf dem Brett in Sonnenküste, Neon-Distrikt, Schneegipfel
+- Brett: offene Feldwirkung überlebt Neustart, Ziel zählt auch durch Ereignis, neue Weltreise nach allen 7 Regionen, alte Spielstände werden übernommen und repariert
+- Pause stoppt auch beim App-Wechsel, danach 3-2-1; Beute überlebt, wenn das Handy die App beendet
+- Ladebildschirm hängt nicht mehr an einem einzelnen Bild (höchstens 8 s)
+
+**Geprüft:** 35 Logik-Tests grün; QA- und Datenschutz-Prüfer über die Änderungen, Funde behoben; im Browser (390×844) ganze Level beider Spiele bis ins Ziel, Verlierer-Weg, Fingergesten, ganze Weltreise mit Neustarts mitten im Zug. Testspieler „Kind“ braucht je Level meist 1, fast immer höchstens 3 Versuche. **Nicht geprüft:** echtes iPhone, echte Kinder.
+
+**Offen – braucht Marcel:** Impressum (Name + Anschrift öffentlich) fehlt auf der Live-Seite.
+
 ## 11.12.2026 – Version 0.1 (erste spielbare Fassung)
 Marcel hat die Regel „Brettspiel ruhen lassen“ (Rechte-Check 14.10.) am 11.12. mit „weiter“ aufgehoben.
 
@@ -15,12 +32,11 @@ Marcel hat die Regel „Brettspiel ruhen lassen“ (Rechte-Check 14.10.) am 11.1
 **Vorschlag, nicht bestätigt:** Energie-Werte (5 max, 3 Min), Belohnungshöhen, Startregion Fynnox City.
 
 ## Nächste Sitzungen (je eine kurze)
-1. Hoverboard-Rush (3-Spur-Runner) – Board-Felder der Neon-Region darauf umstellen
-2. Tauchen (Sauerstoff, Quallen, Seeigel, Strömung)
-3. Kristallhöhle (Plattformen, brüchige Bretter, Felssturz)
-4. Sammlung & Belohnungen (Seite statt „bald“)
-5. Charaktere & Fortschritt (Werte Abenteuer/Tempo/Mut/Geschick, Outfits)
-6. Am echten iPhone prüfen: Statusleiste oben, Steuerung, Update der installierten App
+1. Tauchen (Sauerstoff, Quallen, Seeigel, Strömung)
+2. Kristallhöhle (Plattformen, brüchige Bretter, Felssturz)
+3. Sammlung & Belohnungen (Seite statt „bald“)
+4. Charaktere & Fortschritt (Werte Abenteuer/Tempo/Mut/Geschick, Outfits)
+5. Am echten iPhone prüfen: Statusleiste oben, Steuerung, Update der installierten App
 
 ## Bekannte Grenzen
 - Alle Grafiken sind KI-Bilder (Codex) – nutzbar, aber nicht urheberrechtlich geschützt; vor Verkauf/Förderantrag Master-Design (siehe `../../FYNNOX_Rechte-Check_2026-10-14.md`).

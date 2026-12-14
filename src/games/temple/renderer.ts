@@ -1,9 +1,11 @@
 import { image } from '../../assets.ts'
 import { frameFor } from '../characterMachine.ts'
-import { GOAL_X, GROUND, PLAYER_SCREEN_X, mulberry32, type Sim, type SimEvent } from './sim.ts'
+import { mulberry32 } from '../rng.ts'
+import { GROUND, PLAYER_SCREEN_X, VIEW_H, type Sim, type SimEvent } from './sim.ts'
 
-/** Welt-Einheiten pro Bildschirmhöhe */
-const VIEW_H = 1000
+/** Oberer und unterer Bildrand in Welt-Einheiten; der Boden liegt bei gut drei Vierteln */
+const TOP = GROUND - Math.round(VIEW_H * 0.765)
+const BOTTOM = TOP + VIEW_H
 
 interface Particle {
   x: number
@@ -19,6 +21,13 @@ interface Particle {
   spin?: number
   rot?: number
   screen?: boolean
+}
+
+const MOOD: Record<Sim['def']['mood'], [string, string] | null> = {
+  day: null,
+  gold: ['#ffd9a0', '#ffe9c4'],
+  dusk: ['#b58be0', '#ffb98f'],
+  night: ['#2f3f8f', '#6f86c9'],
 }
 
 interface LayerTile {
@@ -68,6 +77,7 @@ export class TempleRenderer {
     c.height = Math.ceil(VIEW_H * s)
     const g = c.getContext('2d')!
     g.scale(s, s)
+    g.translate(0, -TOP)
     paint(g, w)
     return { canvas: c, w }
   }
@@ -75,23 +85,23 @@ export class TempleRenderer {
   private buildFar(): LayerTile | undefined {
     const img = image('parallax/temple_far')
     if (!img.complete || !img.naturalWidth) return undefined
-    const h = GROUND + 60
+    const h = GROUND + 60 - TOP
     const tileW = (img.naturalWidth / img.naturalHeight) * h
     return this.buildTile(tileW * 2, 0.6, (g) => {
       g.filter = 'blur(1.2px) saturate(1.1)'
-      g.drawImage(img, 0, 0, tileW, h)
+      g.drawImage(img, 0, TOP, tileW, h)
       g.save()
       g.translate(tileW * 2, 0)
       g.scale(-1, 1)
-      g.drawImage(img, 0, 0, tileW, h)
+      g.drawImage(img, 0, TOP, tileW, h)
       g.restore()
       g.filter = 'none'
       // Dunst unten für Tiefe
-      const mist = g.createLinearGradient(0, h * 0.55, 0, h)
+      const mist = g.createLinearGradient(0, TOP + h * 0.55, 0, TOP + h)
       mist.addColorStop(0, 'rgba(235,248,255,0)')
       mist.addColorStop(1, 'rgba(235,248,255,0.55)')
       g.fillStyle = mist
-      g.fillRect(0, 0, tileW * 2, h)
+      g.fillRect(0, TOP, tileW * 2, h)
     })
   }
 
@@ -100,7 +110,7 @@ export class TempleRenderer {
     const { ctx } = this
     const offset = -((camX * factor) % tile.w)
     for (let x = offset - (offset > 0 ? tile.w : 0); x < this.viewW; x += tile.w) {
-      ctx.drawImage(tile.canvas, x, 0, tile.w + 0.5, VIEW_H)
+      ctx.drawImage(tile.canvas, x, TOP, tile.w + 0.5, VIEW_H)
     }
   }
 
@@ -154,7 +164,7 @@ export class TempleRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = '#8fd0f2'
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
-    ctx.setTransform(this.k, 0, 0, this.k, 0, 0)
+    ctx.setTransform(this.k, 0, 0, this.k, 0, -TOP * this.k)
 
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt)
@@ -166,11 +176,12 @@ export class TempleRenderer {
     this.drawLayer(this.layers.far, camX, 0.06)
     this.drawLayer(this.layers.back, camX, 0.22)
     this.drawLayer(this.layers.mid, camX, 0.5)
+    this.drawMood(s)
     this.drawGround(s, camX)
 
     ctx.save()
     ctx.translate(-camX, 0)
-    this.drawGoal()
+    this.drawGoal(s.level.goalX)
     this.drawPickups(s)
     this.drawHazards(s, camX)
     this.drawPlayer(s, dt)
@@ -181,6 +192,45 @@ export class TempleRenderer {
     this.drawFront(camX)
   }
 
+  /** Tageszeit je Level: färbt nur den Hintergrund, Hindernisse bleiben gut sichtbar */
+  private drawMood(s: Sim) {
+    const { ctx } = this
+    const mood = MOOD[s.def.mood]
+    if (!mood) return
+    const g = ctx.createLinearGradient(0, TOP, 0, GROUND)
+    g.addColorStop(0, mood[0])
+    g.addColorStop(1, mood[1])
+    ctx.save()
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.fillStyle = g
+    ctx.fillRect(0, TOP, this.viewW, VIEW_H)
+    ctx.restore()
+    if (s.def.mood !== 'night') return
+    // Sterne und Mond
+    const rng = mulberry32(99)
+    ctx.fillStyle = '#fff8d6'
+    for (let i = 0; i < 40; i++) {
+      const r = 1.5 + rng() * 2.5
+      ctx.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(this.time * (0.6 + rng()) + i))
+      ctx.beginPath()
+      ctx.arc(rng() * this.viewW, TOP + rng() * 700, r, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    const mx = this.viewW * 0.78
+    const my = 40
+    const glow = ctx.createRadialGradient(mx, my, 30, mx, my, 190)
+    glow.addColorStop(0, 'rgba(255,246,205,0.9)')
+    glow.addColorStop(0.3, 'rgba(255,246,205,0.35)')
+    glow.addColorStop(1, 'rgba(255,246,205,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(mx - 190, my - 190, 380, 380)
+    ctx.fillStyle = '#fff6cf'
+    ctx.beginPath()
+    ctx.arc(mx, my, 52, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
   private drawGround(s: Sim, camX: number) {
     const { ctx } = this
     const tile = this.layers.ground
@@ -189,7 +239,7 @@ export class TempleRenderer {
     ctx.save()
     if (gaps.length) {
       const p = new Path2D()
-      p.rect(0, 0, this.viewW, VIEW_H)
+      p.rect(0, TOP, this.viewW, VIEW_H)
       for (const g of gaps) p.rect(g.x - camX, GROUND - 30, g.w, VIEW_H)
       ctx.clip(p, 'evenodd')
     }
@@ -197,7 +247,7 @@ export class TempleRenderer {
     ctx.restore()
     for (const g of gaps) {
       const x = g.x - camX
-      const pit = ctx.createLinearGradient(0, GROUND, 0, VIEW_H)
+      const pit = ctx.createLinearGradient(0, GROUND, 0, BOTTOM)
       pit.addColorStop(0, '#2a1e12')
       pit.addColorStop(1, '#0b0805')
       ctx.fillStyle = pit
@@ -211,9 +261,9 @@ export class TempleRenderer {
     }
   }
 
-  private drawGoal() {
+  private drawGoal(goalX: number) {
     const { ctx } = this
-    const x = GOAL_X + 120
+    const x = goalX + 120
     // Tempeltor mit Licht am Ende der Strecke
     const glow = ctx.createRadialGradient(x + 130, GROUND - 200, 20, x + 130, GROUND - 200, 260)
     glow.addColorStop(0, 'rgba(255,240,170,0.95)')
@@ -224,7 +274,7 @@ export class TempleRenderer {
     stoneBlock(ctx, x + 190, GROUND - 420, 70, 420)
     stoneBlock(ctx, x - 20, GROUND - 470, 300, 70)
     const flag = image('fx/flag_done')
-    if (flag.naturalWidth) ctx.drawImage(flag, GOAL_X - 70, GROUND - 190, 210, 190 * (flag.naturalHeight / flag.naturalWidth) * 1.4)
+    if (flag.naturalWidth) ctx.drawImage(flag, goalX - 70, GROUND - 190, 210, 190 * (flag.naturalHeight / flag.naturalWidth) * 1.4)
   }
 
   private drawPickups(s: Sim) {
@@ -337,7 +387,7 @@ export class TempleRenderer {
   private drawBoulder(s: Sim, dt: number) {
     const { ctx } = this
     // Felsen rückt mit jedem Treffer näher
-    const target = s.phase === 'caught' ? this.viewW * PLAYER_SCREEN_X : s.phase === 'won' ? -420 : [-260, 10, -30, -110][s.hearts] ?? -110
+    const target = s.phase === 'caught' ? this.viewW * PLAYER_SCREEN_X : s.phase === 'won' ? -420 : [-260, -20, -65, -140][Math.min(3, s.hearts)]
     this.boulderX += (target - this.boulderX) * Math.min(1, dt * (s.phase === 'caught' ? 6 : 2.2))
     const speed = s.phase === 'running' ? 520 : 120
     this.boulderRot += (speed * dt) / 190
@@ -378,14 +428,14 @@ export class TempleRenderer {
       const rng = mulberry32(i * 7919 + 13)
       const x = i * spacing - camX * factor + rng() * 400
       const left = rng() < 0.5
-      drawLeaves(ctx, x, VIEW_H + 40, 0.42 + rng() * 0.2, left)
+      drawLeaves(ctx, x, BOTTOM + 40, 0.5 + rng() * 0.2, left)
     }
     // leichte Vignette
-    const v = ctx.createRadialGradient(this.viewW / 2, VIEW_H * 0.45, VIEW_H * 0.35, this.viewW / 2, VIEW_H * 0.5, VIEW_H * 0.85)
+    const v = ctx.createRadialGradient(this.viewW / 2, TOP + VIEW_H * 0.45, VIEW_H * 0.35, this.viewW / 2, TOP + VIEW_H * 0.5, VIEW_H * 0.85)
     v.addColorStop(0, 'rgba(0,0,0,0)')
     v.addColorStop(1, 'rgba(10,20,10,0.35)')
     ctx.fillStyle = v
-    ctx.fillRect(0, 0, this.viewW, VIEW_H)
+    ctx.fillRect(0, TOP, this.viewW, VIEW_H)
   }
 }
 
@@ -581,9 +631,11 @@ function paintMid(g: CanvasRenderingContext2D, w: number) {
       }
     }
   }
-  // leichter Dunst, damit die Mitte hinter dem Boden zurücktritt
-  g.fillStyle = 'rgba(210,235,225,0.18)'
-  g.fillRect(-w, 0, w * 3, GROUND + 40)
+  // Dunst nur über den Ruinen: sonst sehen Mauern im Hintergrund wie Hindernisse aus
+  g.globalCompositeOperation = 'source-atop'
+  g.fillStyle = 'rgba(205,230,222,0.45)'
+  g.fillRect(-w, TOP, w * 3, VIEW_H)
+  g.globalCompositeOperation = 'source-over'
 }
 
 function vines(g: CanvasRenderingContext2D, x: number, y: number, n: number) {
@@ -645,7 +697,7 @@ function palm(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
 function paintGround(g: CanvasRenderingContext2D, w: number) {
   const rowH = [74, 84, 90, 100]
   let y = GROUND
-  for (let row = 0; y < VIEW_H; row++) {
+  for (let row = 0; y < BOTTOM; row++) {
     const h = rowH[row % rowH.length]
     const bw = row === 0 ? 160 : 120
     const off = row % 2 === 0 ? 0 : bw / 2
@@ -672,11 +724,11 @@ function paintGround(g: CanvasRenderingContext2D, w: number) {
     y += h
   }
   // nach unten dunkler
-  const dark = g.createLinearGradient(0, GROUND + 60, 0, VIEW_H)
+  const dark = g.createLinearGradient(0, GROUND + 60, 0, BOTTOM)
   dark.addColorStop(0, 'rgba(30,20,8,0)')
   dark.addColorStop(1, 'rgba(30,20,8,0.55)')
   g.fillStyle = dark
-  g.fillRect(0, GROUND, w, VIEW_H - GROUND)
+  g.fillRect(0, GROUND, w, BOTTOM - GROUND)
   // Moosband mit Tropfen
   g.fillStyle = '#5c9e35'
   g.beginPath()

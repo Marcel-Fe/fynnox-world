@@ -1,3 +1,6 @@
+import type { Outcome } from '../board/outcomes.ts'
+import type { GameId, GameProgress } from '../games/levels.ts'
+
 export type RegionId = 'city' | 'forest' | 'beach' | 'bay' | 'neon' | 'volcano' | 'snow'
 
 export interface RegionProgress {
@@ -24,7 +27,7 @@ export interface DailyRewards {
 }
 
 export interface PlayerState {
-  version: 1
+  version: 2
   playerLevel: number
   xp: number
   coins: number
@@ -33,13 +36,22 @@ export interface PlayerState {
   /** Zeitpunkt (ms), ab dem die nächste Energie nachläuft */
   energyUpdatedAt: number
   boardPosition: number
+  /** Feldwirkung, die noch nicht abgeholt wurde – überlebt Schließen und Reiterwechsel */
+  pending: Outcome | null
+  /** nächster Wurf kostet keine Energie (Bonusfeld) */
+  freeRoll: boolean
+  /** wievielte Weltreise (nach allen Regionen geht es von vorn los) */
+  journey: number
+  games: Record<GameId, GameProgress>
+  /** Beute einer unterbrochenen Partie; wird beim nächsten Öffnen gutgeschrieben */
+  runLoot: Reward | null
   regionProgress: Record<RegionId, RegionProgress>
   unlockedCharacters: string[]
   outfits: { owned: string[]; equipped: string }
   collection: Collection
   dailyRewards: DailyRewards
   settings: Settings
-  stats: { templeBest: number; templeRuns: number }
+  stats: { templeBest: number; templeRuns: number; hoverBest: number; hoverRuns: number }
 }
 
 export interface Reward {

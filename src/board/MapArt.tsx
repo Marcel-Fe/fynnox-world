@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { art } from '../assets.ts'
-import { mulberry32 } from '../games/temple/sim.ts'
+import { mulberry32 } from '../games/rng.ts'
 import type { RegionId } from '../state/types.ts'
 import { FIELDS, REGIONS, type Field } from './board.ts'
 import { BAND_H, FIELD_POS, MAP_H, MAP_W, bandBottom, pathD, type Pt } from './layout.ts'

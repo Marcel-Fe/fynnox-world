@@ -24,7 +24,8 @@ export const PRELOAD = [
   'ui/tab_world', 'ui/tab_karts', 'ui/tab_characters', 'ui/tab_shop', 'ui/tab_adventure', 'ui/tab_settings',
   'ui/coin', 'ui/crystal', 'ui/energy', 'ui/btn_play', 'ui/btn_dice', 'ui/btn_back', 'ui/btn_pause',
   'ui/chest', 'ui/map', 'ui/star', 'ui/trophy', 'ui/gift', 'ui/scroll', 'ui/warning', 'ui/skull', 'ui/event', 'ui/logo',
-  'parallax/temple_far', 'parallax/temple_mid',
+  'parallax/temple_far', 'parallax/temple_mid', 'parallax/hover_far', 'parallax/hover_back',
+  'hover/back', 'hover/ride', 'hover/boost', 'hover/jump', 'hover/laser',
   'regions/city', 'regions/forest', 'regions/beach', 'regions/bay', 'regions/neon', 'regions/volcano', 'regions/snow',
 ]
 
@@ -40,13 +41,20 @@ export function image(name: string): HTMLImageElement {
   return img
 }
 
+/** Hängt ein Bild im schlechten Netz, startet das Spiel trotzdem; es erscheint dann nachträglich. */
+const MAX_WAIT_MS = 8000
+
+function timeout(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 export async function preload(onProgress: (share: number) => void): Promise<void> {
   let done = 0
   await Promise.all(
     PRELOAD.map(async (name) => {
       const img = image(name)
       try {
-        await img.decode()
+        await Promise.race([img.decode(), timeout(MAX_WAIT_MS)])
       } catch {
         // fehlendes Bild bricht das Spiel nicht ab – es wird dann einfach nicht gezeichnet
       }

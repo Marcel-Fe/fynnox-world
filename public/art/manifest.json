@@ -285,6 +285,42 @@
   "sheetY": 655,
   "w": 237
  },
+ "hover/back": {
+  "h": 499,
+  "w": 320
+ },
+ "hover/boost": {
+  "h": 292,
+  "w": 278
+ },
+ "hover/jump": {
+  "h": 288,
+  "w": 292
+ },
+ "hover/land": {
+  "h": 285,
+  "w": 296
+ },
+ "hover/laser": {
+  "h": 147,
+  "w": 251
+ },
+ "hover/ride": {
+  "h": 311,
+  "w": 287
+ },
+ "parallax/hover_back": {
+  "h": 220,
+  "w": 161
+ },
+ "parallax/hover_far": {
+  "h": 220,
+  "w": 162
+ },
+ "parallax/hover_mid": {
+  "h": 220,
+  "w": 159
+ },
  "parallax/temple_back": {
   "h": 220,
   "w": 160

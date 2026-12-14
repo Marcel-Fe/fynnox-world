@@ -644,7 +644,7 @@ img {
   font-weight: 800;
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
   z-index: 3;
-  animation: wiggle 1.8s ease-in-out infinite;
+  animation: wiggle 1.8s ease-in-out 2;
 }
 
 .daily-btn img {
@@ -903,6 +903,18 @@ img {
   border-radius: 10px;
   padding: 0 6px 0 2px;
   font-weight: 800;
+}
+
+.dice-btn small img {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  animation: none;
+  filter: none;
+}
+
+.dice-btn span {
+  white-space: nowrap;
 }
 
 .dice-btn.busy img {
@@ -1420,6 +1432,226 @@ img {
 
 .round-btn:active svg {
   transform: scale(0.92);
+}
+
+/* Minispiel-Rahmen: Zusatz zu Level, Hilfe, Boost, Countdown */
+.run-progress-mid {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  background: var(--gold);
+}
+
+.ready-help {
+  margin-top: 6px;
+  font-weight: 800;
+  color: #ff9db0;
+}
+
+.boost-bar {
+  position: relative;
+  width: 150px;
+  height: 20px;
+  border-radius: 10px;
+  border: 2px solid #c9f5ff;
+  background: rgba(13, 42, 94, 0.85);
+  overflow: hidden;
+}
+
+.boost-bar div {
+  height: 100%;
+  background: linear-gradient(#8ff0ff, #1e8dff);
+}
+
+.boost-bar b {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font-size: 13px;
+  line-height: 17px;
+  text-align: center;
+  text-shadow: 0 1px 2px #0d2a5e;
+}
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 20%;
+  color: #fff;
+  font-size: 130px;
+  font-weight: 800;
+  text-shadow: 0 6px 0 var(--blue-900), 0 0 26px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  animation: pop 0.35s;
+}
+
+.temple-controls.three .round-btn {
+  font-size: 15px;
+}
+
+.temple-controls.three .round-btn svg {
+  width: 88px;
+  height: 88px;
+  padding: 16px;
+}
+
+.stars {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.stars img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.45;
+}
+
+.stars img.on {
+  filter: none;
+  opacity: 1;
+}
+
+.stars.big {
+  gap: 8px;
+  margin: 2px 0 4px;
+}
+
+.stars.big img {
+  width: 58px;
+  height: 58px;
+}
+
+.stars.big img.on {
+  animation: pop 0.45s backwards;
+}
+
+.level-tag {
+  font-weight: 800;
+  color: var(--blue-600) !important;
+}
+
+/* ---------- Level-Auswahl ---------- */
+.levels {
+  position: fixed;
+  inset: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: #0b2350 center / cover;
+}
+
+.levels::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(11, 35, 80, 0.55), rgba(11, 35, 80, 0.82));
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.levels > * {
+  position: relative;
+}
+
+.levels-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: calc(10px + var(--safe-top)) 10px 6px;
+}
+
+.levels-back img {
+  width: 52px;
+  display: block;
+}
+
+.levels-total {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.levels-total img {
+  width: 28px;
+}
+
+.levels-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: center;
+  align-content: safe center;
+  gap: 12px 10px;
+  padding: 10px 14px;
+}
+
+.level-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 122px;
+  padding: 6px 4px 8px;
+  border-radius: 18px;
+  border: 3px solid var(--gold);
+  background: linear-gradient(#fffdf4, #ffeec2);
+  box-shadow: 0 5px 0 var(--gold-dark);
+  line-height: 1.1;
+}
+
+.level-tile:active {
+  transform: translateY(3px);
+}
+
+.level-tile b {
+  font-size: 34px;
+  color: var(--blue-800);
+}
+
+.level-tile small {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.level-tile.next {
+  border-color: #fff;
+  background: linear-gradient(#b7f59a, #4cc24a);
+  box-shadow: 0 5px 0 var(--green-dark), 0 0 22px rgba(160, 255, 130, 0.65);
+}
+
+.level-tile.locked {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(220, 230, 250, 0.35);
+  box-shadow: none;
+}
+
+.level-tile.locked b {
+  font-size: 26px;
+}
+
+.level-tile.locked small {
+  color: #fff;
+}
+
+.levels-foot {
+  display: flex;
+  justify-content: center;
+  padding: 8px 14px calc(16px + var(--safe-bottom));
 }
 
 /* ---------- Animationen ---------- */

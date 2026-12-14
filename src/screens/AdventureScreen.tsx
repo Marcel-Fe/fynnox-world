@@ -1,20 +1,21 @@
 import { art } from '../assets.ts'
 import { sfx } from '../audio/sfx.ts'
 import { REGIONS } from '../board/board.ts'
+import { GAME_INFO } from '../games/info.ts'
+import { LEVEL_COUNT, nextLevel, totalStars, type GameId } from '../games/levels.ts'
 import { useGame } from '../state/store.ts'
 import { TopBar } from '../ui/TopBar.tsx'
 import { Icon, ProgressBar, WoodSign } from '../ui/ui.tsx'
 
-const GAMES = [
-  { id: 'temple', name: 'Tempel-Flucht', text: 'Rennen, springen, Fallen ausweichen!', img: 'parallax/temple_mid', ready: true },
-  { id: 'hover', name: 'Hoverboard-Rush', text: 'Wechsle Spuren, sammle Boosts!', img: 'regions/neon', ready: false },
-  { id: 'dive', name: 'Tauchen', text: 'Schätze finden, Quallen ausweichen!', img: 'regions/bay', ready: false },
-  { id: 'cave', name: 'Kristallhöhle', text: 'Kristalle sammeln, Fallen meiden!', img: 'regions/volcano', ready: false },
-] as const
+const GAMES: GameId[] = ['temple', 'hover']
+const SOON = [
+  { id: 'dive', name: 'Tauchen', text: 'Schätze finden, Quallen ausweichen!', img: 'regions/bay' },
+  { id: 'cave', name: 'Kristallhöhle', text: 'Kristalle sammeln, Fallen meiden!', img: 'regions/volcano' },
+]
 
-export function AdventureScreen({ onPlay }: { onPlay: (game: 'temple') => void }) {
+export function AdventureScreen({ onPlay }: { onPlay: (game: GameId) => void }) {
   const progress = useGame((s) => s.regionProgress)
-  const stats = useGame((s) => s.stats)
+  const games = useGame((s) => s.games)
   const collection = useGame((s) => s.collection)
   const done = REGIONS.filter((r) => progress[r.id].completed).length
 
@@ -31,25 +32,30 @@ export function AdventureScreen({ onPlay }: { onPlay: (game: 'temple') => void }
         </div>
 
         <div className="game-grid">
-          {GAMES.map((g) => (
+          {GAMES.map((id) => (
             <button
-              key={g.id}
-              className={`game-card ${g.ready ? '' : 'locked'}`}
-              disabled={!g.ready}
+              key={id}
+              className="game-card"
               onClick={() => {
                 sfx.tap()
-                if (g.id === 'temple') onPlay('temple')
+                onPlay(id)
               }}
             >
+              <img src={art(GAME_INFO[id].img)} alt="" />
+              <div className="game-card-body">
+                <b>{GAME_INFO[id].name}</b>
+                <small>{GAME_INFO[id].text}</small>
+                <span className="game-card-best">Level {nextLevel(games[id])} von {LEVEL_COUNT} · {totalStars(games[id])} ★</span>
+              </div>
+            </button>
+          ))}
+          {SOON.map((g) => (
+            <button key={g.id} className="game-card locked" disabled>
               <img src={art(g.img)} alt="" />
               <div className="game-card-body">
                 <b>{g.name}</b>
                 <small>{g.text}</small>
-                {g.ready ? (
-                  <span className="game-card-best">Rekord: {stats.templeBest} m</span>
-                ) : (
-                  <span className="soon">kommt bald</span>
-                )}
+                <span className="soon">kommt bald</span>
               </div>
             </button>
           ))}

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { art } from '../assets.ts'
 import { sfx, vibrate } from '../audio/sfx.ts'
-import { ENERGY_MAX, msUntilNextEnergy } from '../state/logic.ts'
+import { ENERGY_MAX, journeyDone, msUntilNextEnergy } from '../state/logic.ts'
+import { GAME_INFO } from '../games/info.ts'
+import { LEVEL_COUNT, nextLevel } from '../games/levels.ts'
 import { useGame } from '../state/store.ts'
 import type { Reward } from '../state/types.ts'
 import { TopBar } from '../ui/TopBar.tsx'
@@ -16,21 +18,26 @@ type Busy = 'idle' | 'rolling' | 'moving' | 'modal'
 
 const HOP_MS = 330
 
-export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId, field: number) => void; onAdventure: () => void }) {
-  const pos = useGame((s) => s.boardPosition)
+export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId) => void; onAdventure: () => void }) {
+  // Der Spielstand kennt das Zielfeld sofort, gezeigt wird Fynnox unterwegs Feld für Feld
+  const [pos, setPos] = useState(() => useGame.getState().boardPosition)
   const regionProgress = useGame((s) => s.regionProgress)
   const energy = useGame((s) => s.energy)
   const game = useGame
-  const [busy, setBusy] = useState<Busy>('idle')
+  const [busy, setBusy] = useState<Busy>(() => (useGame.getState().pending ? 'modal' : 'idle'))
   const [fox, setFox] = useState<Pt>(FIELD_POS[pos])
   const [hop, setHop] = useState(false)
   const [dice, setDice] = useState<{ face: number; final: boolean } | null>(null)
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  // Offene Feldwirkung vom letzten Mal (App geschlossen, Reiter gewechselt) wird nachgeholt
+  const [outcome, setOutcome] = useState<Outcome | null>(() => useGame.getState().pending)
   const [levelUp, setLevelUp] = useState(0)
   const [intro, setIntro] = useState<number | null>(null)
+  const [finale, setFinale] = useState(false)
   const [noEnergy, setNoEnergy] = useState(false)
   const [goals, setGoals] = useState(false)
-  const [freeRoll, setFreeRoll] = useState(false)
+  const freeRoll = useGame((s) => s.freeRoll)
+  const allDone = useGame(journeyDone)
+  const journey = useGame((s) => s.journey)
   const scrollRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<HTMLDivElement>(null)
 
@@ -60,22 +67,28 @@ export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId
       sfx.step()
       await wait(HOP_MS)
       setHop(false)
-      game.getState().setPosition(i)
+      setPos(i)
       await wait(40)
     }
   }
 
   async function roll() {
     if (busy !== 'idle') return
+    if (allDone) {
+      beginJourney()
+      return
+    }
     if (!freeRoll && !game.getState().spendRoll()) {
       setNoEnergy(true)
       return
     }
-    setFreeRoll(false)
+    game.getState().setFreeRoll(false)
     setBusy('rolling')
     sfx.dice()
     vibrate(30)
     const result = 1 + Math.floor(Math.random() * 6)
+    const path = movePath(game.getState().boardPosition, result)
+    const o = landOn(path[path.length - 1] ?? game.getState().boardPosition)
     for (let i = 0; i < 9; i++) {
       setDice({ face: 1 + Math.floor(Math.random() * 6), final: false })
       await wait(85)
@@ -84,17 +97,30 @@ export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId
     await wait(650)
     setDice(null)
     setBusy('moving')
-    const path = movePath(game.getState().boardPosition, result)
     await walk(path)
-    const end = game.getState().boardPosition
-    const o = resolveField(FIELDS[end], Math.random)
-    if (o.kind === 'none') {
-      setBusy('idle')
-      return
-    }
-    if (o.kind === 'reward' && o.icon === 'chest') sfx.chest()
+    show(o)
+  }
+
+  /** Feld betreten: Position und Wirkung sofort sichern, damit nichts verloren geht */
+  function landOn(target: number): Outcome | null {
+    const o = resolveField(FIELDS[target], Math.random)
+    const open = o.kind === 'none' ? null : o
+    game.getState().land(target, open)
+    return open
+  }
+
+  function show(o: Outcome | null) {
+    if (o?.kind === 'reward' && o.icon === 'chest') sfx.chest()
     setOutcome(o)
-    setBusy('modal')
+    setBusy(o ? 'modal' : 'idle')
+  }
+
+  function beginJourney() {
+    game.getState().newJourney()
+    setPos(0)
+    setFox(FIELD_POS[0])
+    focus(FIELD_POS[0])
+    sfx.win()
   }
 
   function give(r: Reward) {
@@ -105,22 +131,25 @@ export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId
     }
   }
 
-  async function closeOutcome(after?: () => Promise<void> | void) {
-    setOutcome(null)
-    if (after) {
-      setBusy('moving')
-      await after()
-    }
-    setBusy('idle')
+  function closeOutcome() {
+    game.getState().land(game.getState().boardPosition, null)
+    show(null)
   }
 
-  async function moveTo(target: number) {
+  /** Durch ein Ereignis versetzt. Vorwärts zählt das neue Feld (auch das Ziel!), rückwärts nicht. */
+  async function moveBy(steps: number) {
     const from = game.getState().boardPosition
-    if (target === from) return
+    const target = steps > 0 ? moveForward(from, steps) : moveBack(from, -steps)
+    setOutcome(null)
+    setBusy('moving')
+    let o: Outcome | null = null
+    if (target > from) o = landOn(target)
+    else game.getState().land(target, null)
     const path: number[] = []
     const dir = target > from ? 1 : -1
     for (let i = from + dir; dir > 0 ? i <= target : i >= target; i += dir) path.push(i)
     await walk(path)
+    show(o)
   }
 
   const region = REGIONS.find((r) => r.id === FIELDS[pos].region)!
@@ -157,7 +186,7 @@ export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId
               {f.type === 'minigame' ? (
                 <div className="node-game">
                   <img src={art('board/node_normal')} alt="" />
-                  <img className="node-game-thumb" src={art('parallax/temple_mid')} alt="" />
+                  <img className="node-game-thumb" src={art(GAME_INFO[f.game ?? 'temple'].img)} alt="" />
                 </div>
               ) : (
                 <img src={art(nodeImage(f))} alt="" draggable={false} />
@@ -186,14 +215,14 @@ export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId
       </div>
 
       <div className="world-bottom">
-        <button className="side-btn" onClick={() => setGoals(true)}>
+        <button className="side-btn" disabled={busy !== 'idle'} onClick={() => setGoals(true)}>
           <Icon name="ui/scroll" size={44} />
           <span>Ziele</span>
         </button>
         <button className={`dice-btn ${busy !== 'idle' ? 'busy' : ''} ${freeRoll ? 'free' : ''}`} onClick={roll} disabled={busy !== 'idle'}>
           <img src={art('ui/btn_dice')} alt="" />
-          <span>{freeRoll ? 'GRATIS!' : 'WÜRFELN'}</span>
-          {!freeRoll && <small><Icon name="ui/energy" size={16} />1</small>}
+          <span>{allDone ? 'NEUE REISE' : freeRoll ? 'GRATIS!' : 'WÜRFELN'}</span>
+          {!freeRoll && !allDone && <small><Icon name="ui/energy" size={16} />1</small>}
         </button>
         <button className="side-btn" onClick={() => focus(FIELD_POS[pos])}>
           <Icon name="ui/map" size={44} />
@@ -210,42 +239,50 @@ export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId
         </div>
       )}
 
-      {outcome && (
+      {outcome && levelUp === 0 && (
         <OutcomeModal
           outcome={outcome}
           regionName={region.name}
           regionIdx={regionIndex(region.id)}
           onReward={(r) => {
+            closeOutcome()
             give(r)
-            void closeOutcome()
           }}
-          onMove={(steps) => {
-            const from = game.getState().boardPosition
-            const target = steps > 0 ? moveForward(from, steps) : moveBack(from, -steps)
-            void closeOutcome(() => moveTo(target))
-          }}
+          onMove={(steps) => void moveBy(steps)}
           onBonus={(r) => {
+            closeOutcome()
             give(r)
-            setFreeRoll(true)
-            void closeOutcome()
+            game.getState().setFreeRoll(true)
           }}
           onGame={(g) => {
-            setOutcome(null)
-            setBusy('idle')
-            onPlay(g, pos)
+            closeOutcome()
+            onPlay(g)
           }}
-          onLater={() => void closeOutcome()}
+          onLater={closeOutcome}
           onGoal={() => {
             const idx = regionIndex(region.id)
-            give(goalReward(idx))
             game.getState().finishRegion(region.id)
-            void closeOutcome()
+            closeOutcome()
+            give(goalReward(idx))
             if (REGIONS[idx + 1]) setIntro(idx + 1)
+            else setFinale(true)
           }}
         />
       )}
 
-      {intro !== null && (
+      {finale && levelUp === 0 && (
+        <Modal>
+          <img className="result-fox" src={art('fynnox/celebrate')} alt="" />
+          <h2>Alle 7 Regionen geschafft!</h2>
+          <p>Du hast die ganze Welt bereist. Auf deiner {journey + 1}. Weltreise bleiben alle Wege offen – und an jedem Ziel wartet wieder eine Truhe.</p>
+          <div className="modal-actions">
+            <Button big onClick={() => { setFinale(false); beginJourney() }}>Neue Weltreise starten</Button>
+            <Button variant="ghost" onClick={() => setFinale(false)}>Später</Button>
+          </div>
+        </Modal>
+      )}
+
+      {intro !== null && levelUp === 0 && (
         <Modal onClose={() => setIntro(null)}>
           <img className="region-art" src={art(`regions/${REGIONS[intro].id}`)} alt="" />
           <h2>Neue Region: {REGIONS[intro].name}</h2>
@@ -282,7 +319,7 @@ export function WorldScreen({ onPlay, onAdventure }: { onPlay: (game: MinigameId
 
       {goals && (
         <Modal onClose={() => setGoals(false)} wide>
-          <h2>Deine Reise</h2>
+          <h2>{journey > 1 ? `Deine ${journey}. Weltreise` : 'Deine Reise'}</h2>
           <p>Aktuell: <b>{region.name}</b> – Feld {stepInRegion} von {rFields.length}</p>
           <ul className="goal-list">
             {REGIONS.map((r) => (
@@ -322,6 +359,7 @@ function OutcomeModal({
   onGoal: () => void
 }) {
   const [courageDone, setCourageDone] = useState<boolean | null>(null)
+  const gameLevel = useGame((s) => s.games)
 
   if (outcome.kind === 'reward') {
     const icon = { coin: 'ui/coin', chest: 'fx/chest_reward', crystal: 'fx/crystal', star: 'ui/star' }[outcome.icon]
@@ -386,11 +424,13 @@ function OutcomeModal({
     )
   }
   if (outcome.kind === 'minigame') {
+    const info = GAME_INFO[outcome.game]
     return (
       <Modal>
-        <img className="region-art" src={art('parallax/temple_mid')} alt="" />
-        <h2>Abenteuer: Tempel-Flucht</h2>
-        <p>Ein Felsen rollt auf dich zu! Renne, springe und rutsche – alles, was du sammelst, nimmst du mit.</p>
+        <img className="region-art" src={art(info.img)} alt="" />
+        <h2>{info.name}</h2>
+        <p className="level-tag">Level {nextLevel(gameLevel[outcome.game])} von {LEVEL_COUNT}</p>
+        <p>{info.intro} Alles, was du sammelst, nimmst du mit.</p>
         <div className="modal-actions">
           <Button big onClick={() => onGame(outcome.game)}>Abenteuer starten</Button>
           <Button variant="ghost" onClick={onLater}>Später</Button>

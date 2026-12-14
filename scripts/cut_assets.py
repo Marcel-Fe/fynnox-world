@@ -33,6 +33,8 @@ BOARD = sheet('20_11_38')
 UI = sheet('20_11_46')
 POSES = sheet('20_11_56')
 REGIONS = sheet('20_11_34')
+HOVER = sheet('20_11_15')
+HOVER_REF = sheet('20_12_00')
 
 # Animationsstreifen: (sheet, streifen-box, [(name, x-mitte), ...])
 STRIPS = [
@@ -126,6 +128,17 @@ ITEMS = [
     ('ui', 'skull', UI, (255, 885, 420, 1035), 0.05),
     ('ui', 'event', UI, (1220, 885, 1395, 1040), 0.05),
     ('ui', 'logo', POSES, (8, 2, 385, 182), None),
+]
+
+# Hoverboard-Rush: Seitenposen aus dem Posenbogen; die Rueckenansicht gibt es nur
+# im Entwurf - daraus wird allein die Figur freigestellt, nie der Bildschirm.
+HOVER_ITEMS = [
+    ('hover', 'back', HOVER_REF, (292, 868, 640, 1392), 0.05),
+    ('hover', 'laser', TRAPS, (305, 825, 568, 978), None),
+    ('hover', 'ride', HOVER, (30, 165, 340, 500), 0.05),
+    ('hover', 'boost', HOVER, (440, 605, 735, 918), 0.05),
+    ('hover', 'jump', HOVER, (770, 565, 1070, 860), 0.05),
+    ('hover', 'land', HOVER, (1100, 622, 1430, 922), 0.05),
 ]
 
 # Regionsgemaelde (Bildausschnitt der Karte ohne Titelband und Textschild)
@@ -251,9 +264,9 @@ def keyout(img: Image.Image, tol: int = 26) -> np.ndarray:
     return np.dstack([rgb.astype(np.uint8), alpha])
 
 
-def run_items(manifest, only_names=None):
+def run_items(manifest, only_names=None, items=ITEMS):
     cache = {}
-    for group, name, path, box, min_share in ITEMS:
+    for group, name, path, box, min_share in items:
         if only_names and name not in only_names:
             continue
         src = cache.setdefault(path, Image.open(path))
@@ -271,6 +284,9 @@ PARALLAX_ART = [
     ('temple_mid', (201, 318, 360, 538)),
     ('temple_back', (373, 318, 533, 538)),
     ('temple_far', (544, 318, 707, 538)),
+    ('hover_mid', (916, 318, 1075, 538)),
+    ('hover_back', (1087, 318, 1248, 538)),
+    ('hover_far', (1261, 318, 1423, 538)),
 ]
 
 
@@ -290,13 +306,15 @@ def run_regions(manifest):
 
 
 def main():
-    only = sys.argv[1:] or ['strips', 'items', 'regions', 'parallax']
+    only = sys.argv[1:] or ['strips', 'items', 'hover', 'regions', 'parallax']
     path = os.path.join(OUT, 'manifest.json')
     manifest = json.load(open(path, encoding='utf8')) if os.path.exists(path) else {}
     if 'strips' in only:
         run_strips(manifest)
     if 'items' in only:
         run_items(manifest)
+    if 'hover' in only:
+        run_items(manifest, items=HOVER_ITEMS)
     if 'keyed' in only:
         run_items(manifest, KEYED)
     if 'parallax' in only:

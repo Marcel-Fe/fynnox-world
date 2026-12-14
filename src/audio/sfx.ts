@@ -60,6 +60,12 @@ export const sfx = {
     tone(2093, 0.25, 'sine', 0.07, undefined, 0.08)
   },
   jump: () => tone(320, 0.18, 'triangle', 0.12, 720),
+  steer: () => noise(0.12, 0.07, 2200),
+  boost: () => {
+    tone(220, 0.5, 'sawtooth', 0.07, 1400)
+    noise(0.5, 0.1, 1800)
+  },
+  smash: () => noise(0.18, 0.2, 500),
   slide: () => noise(0.25, 0.15, 1400),
   land: () => noise(0.08, 0.1, 300),
   hit: () => {

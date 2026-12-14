@@ -1,3 +1,4 @@
+import type { GameId } from '../games/levels.ts'
 import type { RegionId } from '../state/types.ts'
 
 export type FieldType =
@@ -13,7 +14,7 @@ export type FieldType =
   | 'goal'
 
 export type TrapKind = 'spikes' | 'lava' | 'bridge'
-export type MinigameId = 'temple'
+export type MinigameId = GameId
 
 export interface Field {
   index: number
@@ -50,11 +51,11 @@ type Slot = FieldType | `trap:${TrapKind}` | `game:${MinigameId}`
 const PATTERN: Record<RegionId, Slot[]> = {
   city: ['start', 'normal', 'treasure', 'event', 'game:temple', 'crystal', 'danger', 'normal', 'goal'],
   forest: ['normal', 'crystal', 'trap:bridge', 'bonus', 'game:temple', 'treasure', 'event', 'danger', 'goal'],
-  beach: ['normal', 'treasure', 'event', 'crystal', 'game:temple', 'danger', 'bonus', 'normal', 'goal'],
+  beach: ['normal', 'treasure', 'event', 'crystal', 'game:hover', 'danger', 'bonus', 'normal', 'goal'],
   bay: ['normal', 'event', 'trap:bridge', 'crystal', 'game:temple', 'treasure', 'danger', 'bonus', 'goal'],
-  neon: ['normal', 'bonus', 'danger', 'crystal', 'game:temple', 'event', 'trap:spikes', 'treasure', 'goal'],
+  neon: ['normal', 'bonus', 'danger', 'crystal', 'game:hover', 'event', 'trap:spikes', 'treasure', 'goal'],
   volcano: ['normal', 'trap:lava', 'crystal', 'event', 'game:temple', 'trap:lava', 'treasure', 'danger', 'goal'],
-  snow: ['normal', 'crystal', 'trap:spikes', 'event', 'game:temple', 'treasure', 'danger', 'bonus', 'goal'],
+  snow: ['normal', 'crystal', 'trap:spikes', 'event', 'game:hover', 'treasure', 'danger', 'bonus', 'goal'],
 }
 
 function toField(slot: Slot, index: number, region: RegionId): Field {

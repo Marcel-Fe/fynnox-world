@@ -1,17 +1,21 @@
 import { createMachine, stepMachine, type CharMachine } from '../characterMachine.ts'
+import { BASE_HEARTS } from '../levels.ts'
+import { mulberry32, shuffle } from '../rng.ts'
+import { TEMPLE_LEVELS, type TempleLevel } from './levels.ts'
 
 /** Welt-Einheiten: Höhe 1000, Boden-Oberkante bei GROUND. 50 Einheiten = 1 Meter. */
 export const GROUND = 780
 export const UNITS_PER_M = 50
-export const GOAL_M = 400
-export const GOAL_X = GOAL_M * UNITS_PER_M
 
 export const GRAVITY = 3300
 export const JUMP_V = -1380
-export const SLIDE_TIME = 0.62
-const JUMP_BUFFER = 0.14
-const COYOTE = 0.1
-const INVULNERABLE = 1.3
+/** Mindestdauer nach einem kurzen Tipp; wer gedrückt hält, rutscht weiter */
+export const SLIDE_TIME = 0.85
+/** Zu früh gedrückt zählt trotzdem: Eingaben werden so lange gemerkt */
+const JUMP_BUFFER = 0.2
+const SLIDE_BUFFER = 0.45
+const COYOTE = 0.12
+const INVULNERABLE = 1.6
 const STUMBLE = 0.55
 
 export const PLAYER_W = 62
@@ -40,23 +44,13 @@ export interface Pickup {
   takenAt: number
 }
 
-export interface Level {
+export interface Track {
+  goalX: number
   hazards: Hazard[]
   pickups: Pickup[]
 }
 
 // ---------- Streckenbau ----------
-
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 function hazard(kind: HazardKind, x: number): Hazard {
   switch (kind) {
@@ -86,40 +80,39 @@ function arc(centerX: number, n = 5, height = 230): Pickup[] {
   return out
 }
 
-export function speedAt(x: number): number {
-  const p = Math.min(1, Math.max(0, x / GOAL_X))
-  return 440 + 190 * p
+export function speedAt(x: number, def: TempleLevel): number {
+  const p = Math.min(1, Math.max(0, x / (def.goalM * UNITS_PER_M)))
+  return def.v0 + (def.v1 - def.v0) * p
 }
 
-type Pattern = 'spikes' | 'crate' | 'barrier' | 'gap' | 'crystal' | 'coins'
+type Pattern = HazardKind | 'crystal' | 'coins'
 /** Jede Art kommt regelmäßig dran; Reihenfolge wird pro Durchgang gemischt. */
-const PATTERN_BAG: Pattern[] = ['spikes', 'spikes', 'crate', 'crate', 'barrier', 'barrier', 'gap', 'gap', 'crystal', 'coins']
-
-function shuffle<T>(list: T[], rng: () => number): T[] {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[list[i], list[j]] = [list[j], list[i]]
-  }
-  return list
+function patternBag(kinds: HazardKind[]): Pattern[] {
+  const each = kinds.length === 1 ? 5 : kinds.length === 2 ? 3 : 2
+  return [...kinds.flatMap((k) => Array<Pattern>(each).fill(k)), 'crystal', 'coins']
 }
 
-export function buildLevel(seed: number): Level {
-  const rng = mulberry32(seed)
+/** Jedes Level hat immer dieselbe Strecke – so kann man sie lernen und besser werden. */
+export function buildTrack(level: number): Track {
+  const def = TEMPLE_LEVELS[level - 1]
+  const goalX = def.goalM * UNITS_PER_M
+  const rng = mulberry32(level * 1009 + 17)
   const hazards: Hazard[] = []
   const pickups: Pickup[] = []
-  let x = 1300
-  const chestAt = [GOAL_X * 0.3, GOAL_X * 0.72]
+  let x = 1400
+  const chestAt = [goalX * 0.3, goalX * 0.72]
   let flagPlaced = false
   let bag: Pattern[] = []
 
   // Startgerade mit ein paar Münzen zum Warmwerden
   for (let i = 0; i < 5; i++) pickups.push(coin(700 + i * 90, GROUND - 70))
 
-  while (x < GOAL_X - 900) {
-    if (!flagPlaced && x > GOAL_X * 0.5) {
+  while (x < goalX - 700) {
+    if (!flagPlaced && x > goalX * 0.5) {
       pickups.push({ kind: 'flag', x, y: GROUND, r: 70, taken: false, takenAt: 0 })
       flagPlaced = true
-      x += 420
+      // Platz zum Anlaufen: hier geht es nach „Ab der Fahne weiter“ los
+      x += 1050
       continue
     }
     const chestIdx = chestAt.findIndex((c) => c > 0 && x > c)
@@ -130,10 +123,8 @@ export function buildLevel(seed: number): Level {
       continue
     }
 
-    if (bag.length === 0) bag = shuffle([...PATTERN_BAG], rng)
-    let pattern = bag.pop()!
-    // Lücken erst nach der Aufwärmphase
-    if (pattern === 'gap' && x < GOAL_X * 0.12) pattern = 'spikes'
+    if (bag.length === 0) bag = shuffle(patternBag(def.kinds), rng)
+    const pattern = bag.pop()!
     if (pattern === 'spikes') {
       hazards.push(hazard('spikes', x))
       pickups.push(...arc(x + 64))
@@ -154,9 +145,9 @@ export function buildLevel(seed: number): Level {
       for (let i = 0; i < 6; i++) pickups.push(coin(x + i * 80, GROUND - 70))
     }
     // Abstand wächst mit dem Tempo, damit jede Stelle fair bleibt
-    x += speedAt(x) * (0.95 + rng() * 0.45) + 220
+    x += speedAt(x, def) * (def.rest + rng() * 0.4) + 220
   }
-  return { hazards, pickups }
+  return { goalX, hazards, pickups }
 }
 
 // ---------- Laufende Partie ----------
@@ -164,13 +155,18 @@ export function buildLevel(seed: number): Level {
 export interface Input {
   jump: boolean
   slide: boolean
+  /** Rutschen-Taste wird gerade gehalten */
+  slideHeld?: boolean
 }
 
 export type Phase = 'ready' | 'running' | 'won' | 'caught'
 
 export interface Sim {
   phase: Phase
-  level: Level
+  def: TempleLevel
+  level: Track
+  /** Startpunkt dieser Partie (0 oder die Fahne) */
+  startX: number
   time: number
   x: number
   y: number
@@ -179,9 +175,11 @@ export interface Sim {
   airTime: number
   slideLeft: number
   jumpBuffer: number
+  slideBuffer: number
   invulnerable: number
   stumble: number
   hearts: number
+  hits: number
   coins: number
   crystals: number
   chests: number
@@ -195,27 +193,48 @@ export interface Sim {
 
 export type SimEvent = 'jump' | 'slide' | 'land' | 'coin' | 'crystal' | 'chest' | 'flag' | 'hit' | 'won' | 'caught'
 
-export const PLAYER_SCREEN_X = 0.36 // Anteil der Bildschirmbreite
+/** Kamera: sichtbare Höhe in Welt-Einheiten und Platz der Figur (Anteil der Breite) */
+export const VIEW_H = 1450
+export const PLAYER_SCREEN_X = 0.24
 
-export function createSim(seed: number): Sim {
+/** Wie weit man nach vorn sieht – entscheidet, ob ein Level fair ist. aspect = Breite/Höhe */
+export function viewAhead(aspect = 390 / 844): number {
+  return VIEW_H * aspect * (1 - PLAYER_SCREEN_X)
+}
+
+export interface StartOptions {
+  hearts?: number
+  /** an der Fahne in der Streckenmitte weitermachen */
+  fromFlag?: boolean
+}
+
+export function createSim(levelNo: number, opts: StartOptions = {}): Sim {
+  const level = buildTrack(levelNo)
+  const flagX = level.pickups.find((p) => p.kind === 'flag')?.x ?? 0
+  const startX = opts.fromFlag ? flagX : 0
+  for (const p of level.pickups) if (p.x <= startX) p.taken = true
   return {
     phase: 'ready',
-    level: buildLevel(seed),
+    def: TEMPLE_LEVELS[levelNo - 1],
+    level,
+    startX,
     time: 0,
-    x: 0,
+    x: startX,
     y: GROUND,
     vy: 0,
     onGround: true,
     airTime: 0,
     slideLeft: 0,
     jumpBuffer: 0,
+    slideBuffer: 0,
     invulnerable: 0,
     stumble: 0,
-    hearts: 3,
+    hearts: opts.hearts ?? BASE_HEARTS,
+    hits: 0,
     coins: 0,
     crystals: 0,
     chests: 0,
-    flag: false,
+    flag: startX > 0,
     falling: false,
     events: [],
     machine: createMachine(),
@@ -233,9 +252,15 @@ function overGap(s: Sim): Hazard | undefined {
   return s.level.hazards.find((h) => h.kind === 'gap' && s.x - 18 > h.x && s.x + 18 < h.x + h.w)
 }
 
+/** Unter einer Schranke steht Fynnox nie von allein auf. */
+function underBarrier(s: Sim): boolean {
+  return s.level.hazards.some((h) => h.kind === 'barrier' && s.x + PLAYER_W / 2 > h.x && s.x - PLAYER_W / 2 < h.x + h.w)
+}
+
 function hit(s: Sim) {
   if (s.invulnerable > 0) return
   s.hearts -= 1
+  s.hits += 1
   s.invulnerable = INVULNERABLE
   s.stumble = STUMBLE
   s.events.push('hit')
@@ -266,16 +291,20 @@ export function tick(s: Sim, input: Input, dt: number): void {
   s.stumble = Math.max(0, s.stumble - dt)
   s.jumpBuffer = input.jump ? JUMP_BUFFER : Math.max(0, s.jumpBuffer - dt)
 
-  const speed = speedAt(s.x) * (s.stumble > 0 ? 0.6 : 1)
+  const speed = speedAt(s.x, s.def) * (s.stumble > 0 ? 0.6 : 1)
   s.x += speed * dt
 
   // Rutschen
-  if (input.slide && s.onGround && s.slideLeft <= 0) {
-    s.slideLeft = SLIDE_TIME
-    s.events.push('slide')
+  s.slideBuffer = input.slide ? SLIDE_BUFFER : Math.max(0, s.slideBuffer - dt)
+  if (input.slide && !s.onGround && !s.falling) s.vy = Math.max(s.vy, 900) // schnell runter
+  if (s.onGround && (s.slideBuffer > 0 || input.slideHeld)) {
+    if (s.slideLeft <= 0) s.events.push('slide')
+    if (s.slideBuffer > 0) s.slideLeft = SLIDE_TIME
+    s.slideBuffer = 0
   }
-  if (input.slide && !s.onGround) s.vy = Math.max(s.vy, 900) // schnell runter
-  s.slideLeft = Math.max(0, s.slideLeft - dt)
+  // Solange gehalten wird, endet das Rutschen nicht – auch nicht mitten unter einer Schranke
+  const keepLow = s.onGround && s.slideLeft > 0 && underBarrier(s)
+  s.slideLeft = (input.slideHeld && s.onGround) || keepLow ? Math.max(s.slideLeft - dt, 0.12) : Math.max(0, s.slideLeft - dt)
 
   // Springen (mit Puffer und „Coyote-Zeit“ an Kanten)
   const canJump = s.onGround || (s.airTime < COYOTE && s.vy >= 0 && !s.falling)
@@ -283,6 +312,7 @@ export function tick(s: Sim, input: Input, dt: number): void {
     s.vy = JUMP_V
     s.onGround = false
     s.slideLeft = 0
+    s.slideBuffer = 0
     s.jumpBuffer = 0
     s.airTime = COYOTE
     s.events.push('jump')
@@ -322,7 +352,9 @@ export function tick(s: Sim, input: Input, dt: number): void {
   const box = playerBox(s)
   for (const h of s.level.hazards) {
     if (h.kind === 'gap' || h.x > box.right + 10 || h.x + h.w < box.left - 10) continue
-    const overlap = box.right > h.x + 10 && box.left < h.x + h.w - 10 && box.bottom > h.top + 6 && box.top < h.bottom
+    // Trefferfläche kleiner als das Bild: knapp vorbei ist vorbei
+    const inset = h.kind === 'crate' ? 12 : 24
+    const overlap = box.right > h.x + inset && box.left < h.x + h.w - inset && box.bottom > h.top + 6 && box.top < h.bottom
     if (overlap) hit(s)
   }
 
@@ -345,12 +377,12 @@ export function tick(s: Sim, input: Input, dt: number): void {
     }
     if (p.kind === 'flag') {
       s.flag = true
-      if (s.hearts < 3) s.hearts += 1
+      if (s.hearts < BASE_HEARTS) s.hearts += 1
     }
     s.events.push(p.kind)
   }
 
-  if (s.phase === 'running' && s.x >= GOAL_X) {
+  if (s.phase === 'running' && s.x >= s.level.goalX) {
     s.phase = 'won'
     s.events.push('won')
   }
@@ -370,18 +402,5 @@ export function tick(s: Sim, input: Input, dt: number): void {
 }
 
 export function meters(s: Sim): number {
-  return Math.min(GOAL_M, Math.floor(s.x / UNITS_PER_M))
-}
-
-/** Was die Partie dem Spielstand gutschreibt. Auch bei „Erwischt!“ bleibt alles Gesammelte. */
-export function runReward(s: Sim) {
-  const won = s.phase === 'won'
-  const m = meters(s)
-  return {
-    coins: s.coins + (won ? 30 : 0) + Math.floor(m / 100) * 5,
-    crystals: s.crystals + (won ? 2 : 0),
-    xp: 20 + Math.floor(m / 10) + (won ? 30 : 0),
-    energy: won ? 1 : 0,
-    chests: s.chests,
-  }
+  return Math.min(s.def.goalM, Math.floor(s.x / UNITS_PER_M))
 }
