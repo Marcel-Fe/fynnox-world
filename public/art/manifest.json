@@ -75,6 +75,14 @@
   "h": 170,
   "w": 200
  },
+ "cave/cluster": {
+  "h": 204,
+  "w": 216
+ },
+ "cave/spike_block": {
+  "h": 170,
+  "w": 178
+ },
  "dive/jelly": {
   "h": 173,
   "w": 195
@@ -356,6 +364,22 @@
  "hover/ride": {
   "h": 311,
   "w": 287
+ },
+ "parallax/cave_back": {
+  "h": 222,
+  "w": 163
+ },
+ "parallax/cave_far": {
+  "h": 222,
+  "w": 166
+ },
+ "parallax/cave_front": {
+  "h": 222,
+  "w": 167
+ },
+ "parallax/cave_mid": {
+  "h": 222,
+  "w": 162
  },
  "parallax/dive_back": {
   "h": 225,

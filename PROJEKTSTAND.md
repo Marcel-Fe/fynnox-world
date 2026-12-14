@@ -1,6 +1,19 @@
 # Projektstand Fynnox World
 
-## 14.12.2026 – Version 0.3 „Tauchen“ (lokal fertig, noch NICHT veröffentlicht)
+## 14.12.2026 – Kristallhöhle (ANGEFANGEN, noch nicht spielbar, nirgends eingebunden)
+**Von Marcel entschieden (14.12.):** Fynnox klettert **nach oben** zum Höhlenausgang. Auf dem Brett kommt die Höhle ins **Vulkanreich** (ersetzt dort die Tempel-Flucht).
+
+**Fertig**
+- Grafiken `public/art/cave/` (Stachelblock, Kristall-Haufen) und `parallax/cave_*`. Kristall selbst: vorhandenes `fx/crystal` mit gemaltem Leuchten (der Leucht-Kristall im Bogen bekommt beim Freistellen einen weißen Rand). Bretter und Felsen im Code malen, im Bogen sind sie schräg von oben
+- Erster, noch **ungemessener** Entwurf der 12 Stufen: `src/games/cave/levels.ts`
+
+**Als Nächstes:** `sim.ts` + `playCave` in `tests/human.ts` + Tests, erst danach zeichnen. Geplant, noch nicht ausprobiert:
+- Meter, y nach oben, Höhle 10 m breit; Laufen 4,6 m/s, Sprung 4,5 m hoch, Antippen 3,7 m (jede Pflichtstufe ist höchstens 3,3 m, also auch mit Antippen schaffbar)
+- Etagen im Zickzack; Absturz = mehr als 8,5 m unter die letzte Standhöhe ohne Landung → 1 Herz, zurück auf den letzten festen Fels an eine Stelle ohne Gefahr
+- Breiter Fels mit Stachelblock oder Felssturz hat auf der Ankunftsseite immer etwa 2,3 m sichere Zone
+- 20 Höhlenkristalle je Level als Zähler „x/20“, ausgezahlt 1 Kristall je 4 gefundene (die anderen Spiele haben 1–11 je Runde); das Ergebnisfenster muss genau das zeigen
+
+## 14.12.2026 – Version 0.3 „Tauchen“ (veröffentlicht am 14.12.2026 auf Marcels Ansage)
 Drittes Minispiel. Marcel hat die Richtung bestätigt: Fynnox taucht **nach unten**, gesteuert wird nur links/rechts.
 
 **Neu**
@@ -14,7 +27,7 @@ Drittes Minispiel. Marcel hat die Richtung bestätigt: Fynnox taucht **nach unte
 
 **Vorschlag, nicht bestätigt:** Luft-Regel, Reihenfolge der Neuheiten, Tauchen nur in der Leuchtturm-Bucht.
 
-## 14.12.2026 – Version 0.2 (lokal fertig, noch NICHT veröffentlicht)
+## 14.12.2026 – Version 0.2 (veröffentlicht am 14.12.2026 auf Marcels Ansage)
 Auftrag Marcel: „dass die Spiele sich sehr schön spielen lassen … dass man in den Levels auch weiterkommt“.
 
 **Gemessen, was an 0.1 nicht stimmte:** Kinder-Testspieler schaffte die Tempel-Flucht nur in 31 % der Läufe (alter Bot reagierte bildgenau und bewies nur Machbarkeit). Auf dem Handy war ein Hindernis erst rund eine halbe Sekunde vorher zu sehen. Es gab keine Level. Brett: Ziel per „Rückenwind“ erreicht → Region nie abgeschlossen; App zu während des Zugs → Feldwirkung weg; nach der letzten Region ging es nicht weiter.
@@ -46,7 +59,7 @@ Marcel hat die Regel „Brettspiel ruhen lassen“ (Rechte-Check 14.10.) am 11.1
 **Vorschlag, nicht bestätigt:** Energie-Werte (5 max, 3 Min), Belohnungshöhen, Startregion Fynnox City.
 
 ## Nächste Sitzungen (je eine kurze)
-1. Kristallhöhle (Plattformen, brüchige Bretter, Felssturz)
+1. Kristallhöhle weiterbauen (siehe oben)
 2. Sammlung & Belohnungen (Seite statt „bald“)
 3. Charaktere & Fortschritt (Werte Abenteuer/Tempo/Mut/Geschick, Outfits)
 4. Am echten iPhone prüfen: Statusleiste oben, Steuerung, Update der installierten App

@@ -36,6 +36,7 @@ REGIONS = sheet('20_11_34')
 HOVER = sheet('20_11_15')
 HOVER_REF = sheet('20_12_00')
 SWIM = sheet('20_11_20')
+LOOT = sheet('20_11_42')
 
 # Animationsstreifen: (sheet, streifen-box, [(name, x-mitte), ...])
 STRIPS = [
@@ -155,6 +156,11 @@ DIVE_ITEMS = [
     ('dive', 'swim_big', SWIM, (58, 605, 432, 878), 0.05),
     ('dive', 'jelly', TRAPS, (905, 535, 1135, 716), 0.05),
     ('dive', 'urchin', TRAPS, (1188, 535, 1406, 712), 0.05),
+]
+# Kristallhoehle: Bretter und Felsen malt der Code selbst (im Bogen sind sie schraeg von oben gezeichnet)
+CAVE_ITEMS = [
+    ('cave', 'spike_block', TRAPS, (652, 230, 832, 405), 0.05),
+    ('cave', 'cluster', LOOT, (600, 200, 835, 424), None),
 ]
 # Sauerstoff-Blase: kreisrund, deshalb geometrisch statt mit rembg (mitte x, mitte y, radius)
 OXYGEN_CIRCLE = (1050, 536, 46)
@@ -364,6 +370,14 @@ DIVE_LAYERS = [
 ]
 
 
+CAVE_LAYERS = [
+    ('cave_front', (739, 722, 906, 944)),
+    ('cave_mid', (915, 722, 1077, 944)),
+    ('cave_back', (1086, 722, 1249, 944)),
+    ('cave_far', (1259, 722, 1425, 944)),
+]
+
+
 def run_parallax(manifest, layers=PARALLAX_ART):
     src = Image.open(PARALLAX).convert('RGB')
     for name, box in layers:
@@ -380,7 +394,7 @@ def run_regions(manifest):
 
 
 def main():
-    only = sys.argv[1:] or ['strips', 'items', 'hover', 'dive', 'regions', 'parallax']
+    only = sys.argv[1:] or ['strips', 'items', 'hover', 'dive', 'cave', 'regions', 'parallax']
     path = os.path.join(OUT, 'manifest.json')
     manifest = json.load(open(path, encoding='utf8')) if os.path.exists(path) else {}
     if 'strips' in only:
@@ -394,6 +408,9 @@ def main():
         run_items(manifest, items=DIVE_ITEMS)
         save('dive', 'oxygen', round_cut(FX, OXYGEN_CIRCLE), manifest)
         run_parallax(manifest, DIVE_LAYERS)
+    if 'cave' in only:
+        run_items(manifest, items=CAVE_ITEMS)
+        run_parallax(manifest, CAVE_LAYERS)
     if 'keyed' in only:
         run_items(manifest, KEYED)
     if 'parallax' in only:
