@@ -1,5 +1,19 @@
 # Projektstand Fynnox World
 
+## 14.12.2026 – Version 0.3 „Tauchen“ (lokal fertig, noch NICHT veröffentlicht)
+Drittes Minispiel. Marcel hat die Richtung bestätigt: Fynnox taucht **nach unten**, gesteuert wird nur links/rechts.
+
+**Neu**
+- 12 Level: Felsen → Quallen → Seeigel → Strömung → knappe Luft → Felsentore → zwei Quallen → Mischungen; Ziel ist das Schatztor
+- Steuerung: Pfeilknöpfe halten, Finger im Bild (Fynnox schwimmt unter den Finger), antippen, Tasten ←/→ und A/D
+- Luft sinkt langsam, Blasen füllen sie zur Hälfte auf. Leer = 1 Herz und wieder halb voll. Ab der Fahne volle Luft
+- Brett: Leuchtturm-Bucht führt jetzt zum Tauchen (vorher Tempel-Flucht); alte Spielstände bekommen Tauchen Level 1 dazu
+- **Fehler aus 0.2 behoben:** In neuen Edge-/Chrome-Versionen stürzte die Level-Auswahl aller Spiele ab (blauer Bildschirm), weil `scrollIntoView` dort ein Promise zurückgibt
+
+**Gemessen:** Testspieler „Kind“ braucht je Level höchstens 3 Versuche, „normal“ gewinnt mindestens 97 % der Läufe. Werte nur in `src/games/dive/levels.ts` ändern, danach `npm test`.
+
+**Vorschlag, nicht bestätigt:** Luft-Regel, Reihenfolge der Neuheiten, Tauchen nur in der Leuchtturm-Bucht.
+
 ## 14.12.2026 – Version 0.2 (lokal fertig, noch NICHT veröffentlicht)
 Auftrag Marcel: „dass die Spiele sich sehr schön spielen lassen … dass man in den Levels auch weiterkommt“.
 
@@ -32,11 +46,10 @@ Marcel hat die Regel „Brettspiel ruhen lassen“ (Rechte-Check 14.10.) am 11.1
 **Vorschlag, nicht bestätigt:** Energie-Werte (5 max, 3 Min), Belohnungshöhen, Startregion Fynnox City.
 
 ## Nächste Sitzungen (je eine kurze)
-1. Tauchen (Sauerstoff, Quallen, Seeigel, Strömung)
-2. Kristallhöhle (Plattformen, brüchige Bretter, Felssturz)
-3. Sammlung & Belohnungen (Seite statt „bald“)
-4. Charaktere & Fortschritt (Werte Abenteuer/Tempo/Mut/Geschick, Outfits)
-5. Am echten iPhone prüfen: Statusleiste oben, Steuerung, Update der installierten App
+1. Kristallhöhle (Plattformen, brüchige Bretter, Felssturz)
+2. Sammlung & Belohnungen (Seite statt „bald“)
+3. Charaktere & Fortschritt (Werte Abenteuer/Tempo/Mut/Geschick, Outfits)
+4. Am echten iPhone prüfen: Statusleiste oben, Steuerung, Update der installierten App
 
 ## Bekannte Grenzen
 - Alle Grafiken sind KI-Bilder (Codex) – nutzbar, aber nicht urheberrechtlich geschützt; vor Verkauf/Förderantrag Master-Design (siehe `../../FYNNOX_Rechte-Check_2026-10-14.md`).

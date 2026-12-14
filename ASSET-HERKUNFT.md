@@ -8,5 +8,6 @@
 | `public/icons/icon-*.png` | aus `fynnox/idle_front` (oben) erzeugt | wie oben | `scripts`-Lauf 11.12.2026 |
 | Gelände der Weltkarte, Tempel-Flucht-Ebenen (Hügel, Ruinen, Palmen, Steinboden, Blätter), Würfel, Spitzen | selbst gezeichnet im Code (SVG/Canvas) | eigene Arbeit | `src/board/MapArt.tsx`, `src/games/temple/renderer.ts` |
 | Hoverboard-Strecke, Häuser, Palmen, Kisten, Hürden, Laserstrahlen, Zieltor | selbst gezeichnet im Code (Canvas) | eigene Arbeit | `src/games/hover/renderer.ts` |
+| Tauchen: Felsen, Korallen, Stachelkorallen, Pflanzen, Ruinen, kleine Fische, Strömung, Schatztor, Luftblasen | selbst gezeichnet im Code (Canvas) | eigene Arbeit | `src/games/dive/reef.ts`, `src/games/dive/renderer.ts` |
 | Töne | im Browser erzeugt (Web Audio) | eigene Arbeit | `src/audio/sfx.ts` |
 | Schrift Baloo 2 | @fontsource/baloo-2, lokal ausgeliefert | SIL Open Font License 1.1 | `node_modules/@fontsource/baloo-2/LICENSE` |

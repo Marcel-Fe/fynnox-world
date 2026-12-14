@@ -8,7 +8,7 @@ Stand und nächste Schritte: [PROJEKTSTAND.md](PROJEKTSTAND.md). Bildherkunft: [
 - `npm run dev` – lokal starten (auch im WLAN erreichbar, `host: true`)
 - `npm test` – Logik-Tests (Brett, Spielstand, Zustandsmaschinen, Spielbarkeit mit menschlichen Fehlern; dauert ~15 s)
 - `npm run build` – Typprüfung + Build nach `dist/`
-- `npm run assets` – Grafiken neu aus den Codex-Bögen schneiden (`scripts/cut_assets.py`, rembg lokal; dauert ~15 min)
+- `npm run assets` – Grafiken neu aus den Codex-Bögen schneiden (`scripts/cut_assets.py`, rembg lokal; dauert ~15 min; nur eine Gruppe: `python -I scripts/cut_assets.py dive`)
 - Live: Push auf `main` → GitHub Action → https://marcel-fe.github.io/fynnox-world/
 
 ## Aufbau
@@ -16,6 +16,8 @@ Stand und nächste Schritte: [PROJEKTSTAND.md](PROJEKTSTAND.md). Bildherkunft: [
 - `src/games/characterMachine.ts` Figuren-Zustandsmaschine (idle → run → jump_start → … wie im Masterprompt)
 - `src/games/GameShell.tsx` gemeinsamer Rahmen aller Minispiele (Schleife, Anzeige, Pause + Countdown, Ergebnis, Sterne); neues Spiel liefert nur `Engine` + Steuerung. `levels.ts` Level-Regeln, `info.ts` Namen/Texte, `LevelSelect.tsx` Auswahl, `reward.ts` Belohnungen
 - `src/games/temple/` Tempel-Flucht und `src/games/hover/` Hoverboard-Rush: je `levels.ts` (12 Stufen), `sim.ts` (Regeln, Strecke, ohne Browser testbar), `renderer.ts` (Canvas), Bildschirm mit Steuerung
+- `src/games/dive/` Tauchen: ebenso aufgebaut, dazu `reef.ts` (gemaltes Riff: Felsen, Korallen, Schatztor – einmal gezeichnet, danach nur verschoben). `src/games/draw.ts` Zeichenhilfen für alle Spiele
+- Neues Spiel anbinden: `GameId` + `GAME_IDS` (`levels.ts`), `GAME_INFO`, `GAME_SCREENS` (`App.tsx`), `initialState`/`normalizeSave`, `PLAY` (Tests), `PATTERN` (Brett), `PRELOAD`
 - `src/state/` Spielstand: `logic.ts` (reine Regeln, `normalizeSave` repariert/ergänzt alte Stände), `store.ts` (zustand + localStorage `fynnox-world-save-v1`)
 - `public/art/` ausgeschnittene WebP-Grafiken (nie von Hand bearbeiten – Skript ändern und neu schneiden)
 
