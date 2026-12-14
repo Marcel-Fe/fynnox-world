@@ -35,6 +35,7 @@ POSES = sheet('20_11_56')
 REGIONS = sheet('20_11_34')
 HOVER = sheet('20_11_15')
 HOVER_REF = sheet('20_12_00')
+SWIM = sheet('20_11_20')
 
 # Animationsstreifen: (sheet, streifen-box, [(name, x-mitte), ...])
 STRIPS = [
@@ -141,6 +142,23 @@ HOVER_ITEMS = [
     ('hover', 'land', HOVER, (1100, 622, 1430, 922), 0.05),
 ]
 
+# Tauchen: Schwimm-Zyklus, (name, x-mitte, mitte der Tauchrolle). Die Tauchrolle am Ruecken
+# bewegt sich beim Schwimmen kaum - an ihr werden alle 8 Bilder ausgerichtet.
+DIVE_BOX = (14, 262, 1434, 486)
+DIVE_FRAMES = [(f'swim_{i+1}', x, roll) for i, (x, roll) in enumerate([
+    (118, (112, 342)), (295, (289, 343)), (466, (459, 346)), (640, (624, 346)),
+    (815, (796, 343)), (985, (975, 345)), (1162, (1145, 343)), (1330, (1310, 345))])]
+# gemeinsame Bildgroesse und Lage der Tauchrolle darin
+DIVE_SIZE = (218, 240)
+DIVE_ANCHOR = (98, 92)
+DIVE_ITEMS = [
+    ('dive', 'swim_big', SWIM, (58, 605, 432, 878), 0.05),
+    ('dive', 'jelly', TRAPS, (905, 535, 1135, 716), 0.05),
+    ('dive', 'urchin', TRAPS, (1188, 535, 1406, 712), 0.05),
+]
+# Sauerstoff-Blase: kreisrund, deshalb geometrisch statt mit rembg (mitte x, mitte y, radius)
+OXYGEN_CIRCLE = (1050, 536, 46)
+
 # Regionsgemaelde (Bildausschnitt der Karte ohne Titelband und Textschild)
 REGION_ART = [
     ('snow', (22, 262, 358, 590)),
@@ -213,8 +231,8 @@ def save(group: str, name: str, arr: np.ndarray, manifest: dict, extra=None):
     manifest[f'{group}/{name}'] = entry
 
 
-def run_strips(manifest):
-    for group, path, box, frames in STRIPS:
+def run_strips(manifest, strips=STRIPS):
+    for group, path, box, frames in strips:
         src = Image.open(path)
         arr = cutout(src.crop(box))
         mask = arr[:, :, 3] > 24
@@ -242,10 +260,58 @@ def run_strips(manifest):
             print('frame', name, cut.shape[1], 'x', cut.shape[0])
 
 
+def swim_frame(strip: Image.Image, i: int) -> np.ndarray:
+    """Ein Schwimmbild: freistellen, lose Blasen weg, auf gemeinsame Flaeche legen."""
+    xs = [x for _, x, _ in DIVE_FRAMES]
+    left = DIVE_BOX[0] if i == 0 else (xs[i - 1] + xs[i]) // 2 - 12
+    right = DIVE_BOX[2] if i == 7 else (xs[i] + xs[i + 1]) // 2 + 12
+    cell = strip.crop((left, DIVE_BOX[1], right, DIVE_BOX[3]))
+    arr = drop_specks(cutout(cell), 0.2)
+    w, h = DIVE_SIZE
+    out = np.zeros((h, w, 4), np.uint8)
+    rx, ry = DIVE_FRAMES[i][2]
+    ox, oy = DIVE_ANCHOR[0] - (rx - left), DIVE_ANCHOR[1] - (ry - DIVE_BOX[1])
+    sx0, sy0 = max(0, -ox), max(0, -oy)
+    sx1, sy1 = min(arr.shape[1], w - ox), min(arr.shape[0], h - oy)
+    out[sy0 + oy:sy1 + oy, sx0 + ox:sx1 + ox] = arr[sy0:sy1, sx0:sx1]
+    return out
+
+
+def drop_halo(arr: np.ndarray) -> np.ndarray:
+    """Heller Leuchtschein um die Qualle: vom Rand her alles sehr Helle wegfuellen."""
+    rgb = arr[:, :, :3].astype(int)
+    free = (arr[:, :, 3] < 24) | ((rgb[:, :, 0] > 120) & (rgb[:, :, 1] > 200) & (rgb[:, :, 2] > 215))
+    lab, _ = ndimage.label(np.pad(free, 1, constant_values=True))
+    outside = (lab == lab[0, 0])[1:-1, 1:-1]
+    out = arr.copy()
+    keep = ndimage.binary_erosion(~outside, iterations=1, border_value=1)
+    alpha = ndimage.uniform_filter(np.where(keep, out[:, :, 3], 0).astype(float), size=2)
+    out[:, :, 3] = alpha.astype(np.uint8)
+    return drop_specks(out, 0.05)
+
+
+def round_cut(path: str, circle) -> np.ndarray:
+    cx, cy, r = circle
+    img = np.array(Image.open(path).convert('RGB').crop((cx - r, cy - r, cx + r, cy + r)))
+    yy, xx = np.mgrid[0:2 * r, 0:2 * r]
+    dist = np.hypot(xx + 0.5 - r, yy + 0.5 - r)
+    return np.dstack([img, (np.clip(r - 0.5 - dist, 0, 1) * 255).astype(np.uint8)])
+
+
+def run_swim(manifest):
+    strip = Image.open(SWIM)
+    for i, (name, _, _) in enumerate(DIVE_FRAMES):
+        save('dive', name, swim_frame(strip, i), manifest)
+        print('swim', name)
+
+
 # Diese Teile verliert rembg teilweise (blaue Fahne, gelber Blitz, blaue Kacheln):
 # dort nur den hellen Kartenhintergrund vom Rand her wegfuellen.
 KEYED = {'flag', 'flag_done', 'hit', 'tab_world', 'tab_karts', 'tab_characters', 'tab_shop',
          'tab_adventure', 'tab_settings', 'btn_back', 'btn_pause'}
+
+
+HALO = {'jelly'}
 
 
 def keyout(img: Image.Image, tol: int = 26) -> np.ndarray:
@@ -272,6 +338,8 @@ def run_items(manifest, only_names=None, items=ITEMS):
         src = cache.setdefault(path, Image.open(path))
         raw = keyout(src.crop(box)) if name in KEYED else cutout(src.crop(box))
         arr = drop_specks(raw, min_share)
+        if name in HALO:
+            arr = drop_halo(arr)
         cut, _ = trim(arr)
         save(group, name, cut, manifest)
         print('item', f'{group}/{name}', cut.shape[1], 'x', cut.shape[0])
@@ -288,11 +356,17 @@ PARALLAX_ART = [
     ('hover_back', (1087, 318, 1248, 538)),
     ('hover_far', (1261, 318, 1423, 538)),
 ]
+DIVE_LAYERS = [
+    ('dive_front', (26, 718, 189, 943)),
+    ('dive_mid', (200, 718, 361, 943)),
+    ('dive_back', (372, 718, 534, 943)),
+    ('dive_far', (544, 718, 706, 943)),
+]
 
 
-def run_parallax(manifest):
+def run_parallax(manifest, layers=PARALLAX_ART):
     src = Image.open(PARALLAX).convert('RGB')
-    for name, box in PARALLAX_ART:
+    for name, box in layers:
         save('parallax', name, np.array(src.crop(box).convert('RGBA')), manifest)
         print('parallax', name)
 
@@ -306,7 +380,7 @@ def run_regions(manifest):
 
 
 def main():
-    only = sys.argv[1:] or ['strips', 'items', 'hover', 'regions', 'parallax']
+    only = sys.argv[1:] or ['strips', 'items', 'hover', 'dive', 'regions', 'parallax']
     path = os.path.join(OUT, 'manifest.json')
     manifest = json.load(open(path, encoding='utf8')) if os.path.exists(path) else {}
     if 'strips' in only:
@@ -315,6 +389,11 @@ def main():
         run_items(manifest)
     if 'hover' in only:
         run_items(manifest, items=HOVER_ITEMS)
+    if 'dive' in only:
+        run_swim(manifest)
+        run_items(manifest, items=DIVE_ITEMS)
+        save('dive', 'oxygen', round_cut(FX, OXYGEN_CIRCLE), manifest)
+        run_parallax(manifest, DIVE_LAYERS)
     if 'keyed' in only:
         run_items(manifest, KEYED)
     if 'parallax' in only:

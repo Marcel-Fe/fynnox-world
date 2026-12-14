@@ -75,6 +75,54 @@
   "h": 170,
   "w": 200
  },
+ "dive/jelly": {
+  "h": 173,
+  "w": 195
+ },
+ "dive/oxygen": {
+  "h": 92,
+  "w": 92
+ },
+ "dive/swim_1": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_2": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_3": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_4": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_5": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_6": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_7": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_8": {
+  "h": 240,
+  "w": 218
+ },
+ "dive/swim_big": {
+  "h": 260,
+  "w": 363
+ },
+ "dive/urchin": {
+  "h": 176,
+  "w": 211
+ },
  "fx/chest_closed": {
   "h": 127,
   "w": 137
@@ -308,6 +356,22 @@
  "hover/ride": {
   "h": 311,
   "w": 287
+ },
+ "parallax/dive_back": {
+  "h": 225,
+  "w": 162
+ },
+ "parallax/dive_far": {
+  "h": 225,
+  "w": 162
+ },
+ "parallax/dive_front": {
+  "h": 225,
+  "w": 163
+ },
+ "parallax/dive_mid": {
+  "h": 225,
+  "w": 161
  },
  "parallax/hover_back": {
   "h": 220,
