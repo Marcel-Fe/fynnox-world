@@ -5,6 +5,19 @@
 import { BASE_HEARTS, bonusHearts, newProgress, recordFail, recordWin, starsForHits, type GameId } from '../src/games/levels.ts'
 import { mulberry32 } from '../src/games/rng.ts'
 import { createHover, hoverMeters, speedAt as hoverSpeed, tickHover, type Lane } from '../src/games/hover/sim.ts'
+import {
+  FOX,
+  HALF_WIDTH,
+  JELLY_R,
+  SWIM_LIMIT,
+  VIEW_AHEAD,
+  blockedSpan,
+  createDive,
+  diveMeters,
+  jellyX,
+  tickDive,
+  type Hazard,
+} from '../src/games/dive/sim.ts'
 import { createSim, meters, speedAt, viewAhead, tick, type StartOptions } from '../src/games/temple/sim.ts'
 
 export interface Skill {
@@ -120,6 +133,86 @@ export function playHover(level: number, skill: Skill, seed: number, opts: Start
   return { won: s.phase === 'won', m: hoverMeters(s), hits: s.hits, flag: s.flag, time: s.time, hitsBy }
 }
 
+/**
+ * Taucht mit den Pfeilknöpfen: sieht eine Reihe erst, wenn sie im Bild ist, braucht Zeit zum Reagieren,
+ * drückt und lässt ungenau los, verschläft manche Reihe und lässt sich von Kristallen locken.
+ * Quallen schätzt er nach ihrer jetzigen Lage ein – nicht nach dem Weg, den das Spiel kennt.
+ */
+export function playDive(level: number, skill: Skill, seed: number, opts: StartOptions = {}) {
+  const rng = mulberry32(seed * 5227 + level)
+  const s = createDive(level, opts)
+  const rows = [...new Set(s.track.hazards.map((h) => h.y))]
+    .filter((y) => y > s.y)
+    .map((y) => ({
+      y,
+      list: s.track.hazards.filter((h) => h.y === y),
+      skip: rng() < skill.miss,
+      off: gauss(rng) * skill.jitter * 2,
+      seen: -1,
+    }))
+  const extras = s.track.pickups
+    .filter((p) => p.kind !== 'coin' && p.kind !== 'flag' && !p.taken)
+    .map((p) => ({ p, skip: rng() < skill.miss * 2 + (p.kind === 'crystal' ? 0.3 : 0) }))
+  const hitsBy: Record<string, number> = {}
+  let key = 0
+  let wish = 0
+  let wait = 0
+  let think = 0
+  let goTo = 0
+  const span = (h: Hazard): [number, number] => {
+    if (h.kind !== 'jelly') return blockedSpan(h)
+    const x = jellyX(h, s.time)
+    return [x - JELLY_R - 0.4, x + JELLY_R + 0.4]
+  }
+  tickDive(s, { steer: 0, target: 0 }, DT)
+  for (let n = 0; s.phase === 'running' && n < 120 * 200; n++) {
+    think -= DT
+    if (think <= 0) {
+      think = skill.react * 0.5
+      for (const r of rows) if (r.seen < 0 && r.y - s.y < VIEW_AHEAD) r.seen = s.time
+      const row = rows.find((r) => r.y > s.y - 1.2 && !r.skip)
+      const known = row && row.seen >= 0 && s.time - row.seen >= skill.react
+      if (known) {
+        const free: [number, number][] = []
+        let from = -HALF_WIDTH
+        for (const [a, b] of row.list.map(span).sort((p, q) => p[0] - q[0])) {
+          if (a > from) free.push([from, a])
+          from = Math.max(from, b)
+        }
+        if (from < HALF_WIDTH) free.push([from, HALF_WIDTH])
+        const spots = free
+          .map(([a, b]) => [Math.max(a, -SWIM_LIMIT - FOX.w), Math.min(b, SWIM_LIMIT + FOX.w)])
+          .filter(([a, b]) => b - a > 2 * FOX.w + 0.9)
+          // so weit wie nötig, aber mit Abstand zum Rand
+          .map(([a, b]) => {
+            const room = Math.min((b - a) / 2, FOX.w + 0.9)
+            return Math.max(a + room, Math.min(b - room, s.x)) + row.off
+          })
+          .sort((p, q) => Math.abs(p - s.x) - Math.abs(q - s.x))
+        if (spots.length) goTo = spots[0]
+      }
+      const bait = extras.find((e) => !e.skip && !e.p.taken && e.p.y > s.y + 0.5)
+      if (bait && bait.p.y - s.y < VIEW_AHEAD * 0.8 && (!row || bait.p.y < row.y)) goTo = bait.p.x + gauss(rng) * skill.jitter * 2
+    }
+    // Loslassen etwas vor dem Ziel – mit Streuung, also mal zu früh und mal zu spät
+    const gap = goTo - s.x - s.vx * 0.12
+    const next = Math.abs(gap) < 0.35 + skill.jitter ? 0 : Math.sign(gap)
+    if (next !== wish) {
+      wish = next
+      wait = Math.max(0, 0.06 + gauss(rng) * skill.jitter * 0.6)
+    }
+    wait -= DT
+    if (wait <= 0) key = wish
+    tickDive(s, { steer: key, target: null }, DT)
+    if (s.events.includes('hit')) {
+      const near = s.track.hazards.reduce((a, b) => (Math.abs(b.y - s.y) < Math.abs(a.y - s.y) ? b : a))
+      const why = s.events.includes('noair') ? 'air' : near.kind
+      hitsBy[why] = (hitsBy[why] ?? 0) + 1
+    }
+  }
+  return { won: s.phase === 'won', m: diveMeters(s), hits: s.hits, flag: s.flag, time: s.time, hitsBy }
+}
+
 export interface PlayResult {
   won: boolean
   m: number
@@ -132,6 +225,7 @@ export interface PlayResult {
 export const PLAY: Record<GameId, (level: number, skill: Skill, seed: number, opts?: StartOptions) => PlayResult> = {
   temple: playTemple,
   hover: playHover,
+  dive: playDive,
 }
 
 /** Versuche, bis das Level geschafft ist – mit Hilfsherzen und Weiterspielen ab der Fahne. */

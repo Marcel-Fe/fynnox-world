@@ -1,5 +1,6 @@
 /** Level-Fortschritt, gilt für alle Minispiele gleich. Reine Regeln, ohne Browser testbar. */
-export type GameId = 'temple' | 'hover'
+export type GameId = 'temple' | 'hover' | 'dive'
+export const GAME_IDS: GameId[] = ['temple', 'hover', 'dive']
 
 export const LEVEL_COUNT = 12
 /** So viele Herzen hat man normal; Hilfsherzen kommen obendrauf. */

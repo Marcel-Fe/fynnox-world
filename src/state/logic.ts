@@ -21,7 +21,7 @@ export function initialState(now: number): PlayerState {
     pending: null,
     freeRoll: false,
     journey: 1,
-    games: { temple: newProgress(), hover: newProgress() },
+    games: { temple: newProgress(), hover: newProgress(), dive: newProgress() },
     runLoot: null,
     regionProgress,
     unlockedCharacters: ['fynnox'],
@@ -29,7 +29,7 @@ export function initialState(now: number): PlayerState {
     collection: { mapPieces: 0, worldTokens: 0, chestsOpened: 0, badges: [] },
     dailyRewards: { lastClaimDay: '', streak: 0 },
     settings: { sound: true, haptics: true },
-    stats: { templeBest: 0, templeRuns: 0, hoverBest: 0, hoverRuns: 0 },
+    stats: { templeBest: 0, templeRuns: 0, hoverBest: 0, hoverRuns: 0, diveBest: 0, diveRuns: 0 },
   }
 }
 
@@ -140,7 +140,11 @@ export function normalizeSave(saved: Partial<PlayerState>, now: number): PlayerS
     settings: { ...base.settings, ...saved.settings },
     stats: { ...base.stats, ...saved.stats },
     regionProgress: { ...base.regionProgress, ...saved.regionProgress },
-    games: { temple: cleanProgress(saved.games?.temple), hover: cleanProgress(saved.games?.hover) },
+    games: {
+      temple: cleanProgress(saved.games?.temple),
+      hover: cleanProgress(saved.games?.hover),
+      dive: cleanProgress(saved.games?.dive),
+    },
   }
   s.boardPosition = Math.min(LAST_FIELD, Math.max(0, Math.floor(s.boardPosition) || 0))
   const field = FIELDS[s.boardPosition]

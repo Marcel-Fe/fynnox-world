@@ -34,9 +34,11 @@ interface Actions {
 }
 
 function countRun(stats: PlayerState['stats'], game: GameId, meters: number): PlayerState['stats'] {
-  return game === 'temple'
-    ? { ...stats, templeBest: Math.max(stats.templeBest, meters), templeRuns: stats.templeRuns + 1 }
-    : { ...stats, hoverBest: Math.max(stats.hoverBest, meters), hoverRuns: stats.hoverRuns + 1 }
+  return {
+    ...stats,
+    [`${game}Best`]: Math.max(stats[`${game}Best`], meters),
+    [`${game}Runs`]: stats[`${game}Runs`] + 1,
+  }
 }
 
 export type Store = PlayerState & Actions

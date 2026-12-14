@@ -2,10 +2,25 @@ import assert from 'node:assert/strict'
 import { FIELDS, LAST_FIELD, REGIONS, moveBack, moveForward, movePath, regionFields } from '../src/board/board.ts'
 import { courageHit, courageZone, needleAt, resolveField } from '../src/board/outcomes.ts'
 import { createMachine, frameFor, stepMachine } from '../src/games/characterMachine.ts'
+import { DIVE_LEVELS } from '../src/games/dive/levels.ts'
+import { createDiveMachine, stepDiveMachine } from '../src/games/dive/machine.ts'
+import {
+  FOX,
+  HALF_WIDTH,
+  LEDGE_HALF,
+  SWIM_LIMIT,
+  VIEW_AHEAD,
+  blockedSpan,
+  buildTrack as buildDive,
+  createDive,
+  diveMeters,
+  pathX,
+  tickDive,
+} from '../src/games/dive/sim.ts'
 import { buildTrack as buildHover, createHover, hoverMeters, speedAt as hoverSpeed, tickHover } from '../src/games/hover/sim.ts'
 import { HOVER_LEVELS } from '../src/games/hover/levels.ts'
 import { createHoverMachine, stepHoverMachine } from '../src/games/hover/machine.ts'
-import { LEVEL_COUNT, bonusHearts, newProgress, nextLevel, recordFail, recordWin, starsForHits } from '../src/games/levels.ts'
+import { GAME_IDS, LEVEL_COUNT, bonusHearts, newProgress, nextLevel, recordFail, recordWin, starsForHits } from '../src/games/levels.ts'
 import { runReward } from '../src/games/reward.ts'
 import { TEMPLE_LEVELS } from '../src/games/temple/levels.ts'
 import { GROUND, buildTrack, createSim, meters, playerBox, speedAt, tick, viewAhead } from '../src/games/temple/sim.ts'
@@ -202,6 +217,20 @@ test('Spielstand 0.1 wird übernommen: Münzen, Ort und Regionen bleiben', () =>
   assert.equal(s.pending, null)
 })
 
+test('Spielstand 0.1 und 0.2: alles bleibt, Tauchen kommt mit Level 1 dazu', () => {
+  const temple = { unlocked: 6, stars: [3, 2, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0], fails: 1, failLevel: 6 }
+  const hover = { unlocked: 3, stars: [3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], fails: 0, failLevel: 0 }
+  const stats = { templeBest: 420, templeRuns: 9, hoverBest: 360, hoverRuns: 4 }
+  for (const games of [{ temple }, { temple, hover }]) {
+    const s = normalizeSave({ coins: 321, games, stats } as never, 0)
+    assert.equal(s.coins, 321)
+    assert.deepEqual(s.games.temple, temple)
+    assert.deepEqual(s.games.hover, 'hover' in games ? hover : newProgress())
+    assert.deepEqual(s.games.dive, newProgress())
+    assert.deepEqual(s.stats, { ...stats, diveBest: 0, diveRuns: 0 })
+  }
+})
+
 test('verlorenes Regionsziel wird repariert', () => {
   const beach = regionFields('beach')[2].index
   const s = normalizeSave({ boardPosition: beach }, 0)
@@ -293,8 +322,8 @@ test('Level: Hilfsherz nach 2 und 4 Fehlversuchen, weg nach dem Sieg', () => {
   assert.equal(bonusHearts(recordWin(p, 1, 1).progress, 1), 0)
 })
 
-test('beide Spiele haben 12 Level, die von Anfang bis Ende länger und schneller werden', () => {
-  for (const list of [TEMPLE_LEVELS, HOVER_LEVELS]) {
+test('alle Spiele haben 12 Level, die von Anfang bis Ende länger und schneller werden', () => {
+  for (const list of [TEMPLE_LEVELS, HOVER_LEVELS, DIVE_LEVELS]) {
     assert.equal(list.length, LEVEL_COUNT)
     for (let i = 1; i < list.length; i++) {
       assert.ok(list[i].goalM > list[i - 1].goalM)
@@ -304,7 +333,7 @@ test('beide Spiele haben 12 Level, die von Anfang bis Ende länger und schneller
 })
 
 // ---------- Spielbarkeit mit menschlichen Fehlern ----------
-for (const game of ['temple', 'hover'] as const) {
+for (const game of GAME_IDS) {
   test(`${game}: jedes Level ist auch für Kinder schaffbar, Level 1 fast immer sofort`, () => {
     const [, normal, kid] = SKILLS
     const runs = 24
@@ -462,6 +491,158 @@ test('Hoverboard-Zustände: schweben → links → schweben → Sprung → Landu
   step({})
   step({ boosting: true })
   assert.deepEqual(seen, ['hover_idle', 'left', 'hover_idle', 'jump', 'landing', 'hover_idle', 'boost'])
+})
+
+// ---------- Tauchen ----------
+const STILL = { steer: 0, target: null }
+const GO = { steer: 0, target: 0 }
+
+test('Tauchen: jedes Level ist ohne Treffer möglich, auch ab der Fahne, und die Luft reicht', () => {
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    for (const fromFlag of [false, true]) {
+      const s = createDive(level, { fromFlag })
+      assert.equal(s.oxygen, 1)
+      tickDive(s, GO, 1 / 120)
+      let low = 1
+      while (s.phase === 'running') {
+        tickDive(s, { steer: 0, target: pathX(s.track, s.y + 0.9) }, 1 / 120)
+        low = Math.min(low, s.oxygen)
+      }
+      assert.equal(s.phase, 'won', `Level ${level}: ${s.phase} bei ${diveMeters(s)} m`)
+      assert.equal(s.hits, 0, `Level ${level}: Treffer auf dem sicheren Weg`)
+      assert.ok(low > 0.4, `Level ${level}: Luft sinkt auf ${low.toFixed(2)}`)
+    }
+  }
+})
+
+test('Tauchen: in jeder Reihe ist eine Lücke deutlich breiter als Fynnox, der Münzweg führt hindurch', () => {
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    const t = buildDive(level)
+    for (const y of new Set(t.hazards.map((h) => h.y))) {
+      const spans = t.hazards.filter((h) => h.y === y).map(blockedSpan).sort((a, b) => a[0] - b[0])
+      let from = -HALF_WIDTH
+      let widest = 0
+      for (const [a, b] of [...spans, [HALF_WIDTH, HALF_WIDTH]]) {
+        widest = Math.max(widest, a - from)
+        from = Math.max(from, b)
+      }
+      assert.ok(widest >= FOX.w * 2 + 2, `Level ${level} bei ${y.toFixed(0)} m: Lücke nur ${widest.toFixed(1)} m`)
+      const x = pathX(t, y)
+      assert.ok(Math.abs(x) < SWIM_LIMIT && spans.every(([a, b]) => x + FOX.w < a || x - FOX.w > b), `Level ${level} bei ${y.toFixed(0)} m`)
+    }
+  }
+})
+
+test('Tauchen: man sieht jede Gefahr mindestens 0,85 Sekunden vorher', () => {
+  for (const [i, def] of DIVE_LEVELS.entries()) {
+    const time = (VIEW_AHEAD - LEDGE_HALF - FOX.h) / def.v1
+    assert.ok(time >= 0.85, `Level ${i + 1}: nur ${time.toFixed(2)} s`)
+  }
+})
+
+test('Tauchen: jede Strecke hat Truhen, Fahne und Blasen und zeigt nur angekündigte Gefahren', () => {
+  const kindsOf = { ledge: ['ledge'], gate: ['ledge'], current: ['ledge', 'current'], jelly: ['jelly'], swarm: ['jelly'], urchin: ['urchin'] }
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    const t = buildDive(level)
+    const seen = new Set([...t.hazards.map((h) => h.kind), ...(t.currents.length ? ['current'] : [])])
+    assert.deepEqual([...seen].sort(), [...new Set(DIVE_LEVELS[level - 1].rows.flatMap((r) => kindsOf[r]))].sort(), `Level ${level}`)
+    const count = (kind: string) => t.pickups.filter((p) => p.kind === kind).length
+    assert.equal(count('chest'), 2, `Level ${level}`)
+    assert.equal(count('flag'), 1, `Level ${level}`)
+    assert.ok(count('oxygen') >= 2 && count('crystal') >= 3, `Level ${level}`)
+    assert.ok(t.hazards.every((h) => h.y < t.goalY - 4))
+  }
+})
+
+test('Tauchen: wer nichts tut, kommt nicht an – Beute bleibt', () => {
+  for (let level = 1; level <= LEVEL_COUNT; level++) {
+    const s = createDive(level)
+    tickDive(s, GO, 1 / 120)
+    while (s.phase === 'running') tickDive(s, STILL, 1 / 120)
+    assert.equal(s.phase, 'caught', `Level ${level}`)
+    const r = runReward({ won: false, meters: diveMeters(s), coins: s.coins, crystals: s.crystals, chests: s.chests })
+    assert.ok(r.coins! >= s.coins && s.coins > 0)
+  }
+})
+
+/** leeres Wasser, um eine Regel einzeln zu prüfen */
+function emptySea(level = 1) {
+  const s = createDive(level)
+  s.track.hazards = []
+  s.track.currents = []
+  s.track.pickups = []
+  tickDive(s, GO, 1 / 120)
+  return s
+}
+
+test('Tauchen: leere Luft kostet ein Herz und füllt halb auf, eine Blase füllt nach', () => {
+  const s = emptySea()
+  s.oxygen = 0.251
+  const events: string[] = []
+  const run = (sec: number) => {
+    for (let i = 0; i < sec * 120; i++) {
+      tickDive(s, STILL, 1 / 120)
+      events.push(...s.events)
+    }
+  }
+  run(0.2)
+  assert.deepEqual(events, ['lowair'])
+  s.oxygen = 0.001
+  run(0.2)
+  assert.equal(s.phase, 'running')
+  assert.equal(s.hearts, 2)
+  assert.ok(s.oxygen > 0.49 && s.oxygen <= 0.5)
+  s.track.pickups = [{ kind: 'oxygen', y: s.y + 2, x: 0, taken: false, takenAt: 0 }]
+  run(1)
+  assert.ok(events.includes('oxygen') && s.oxygen > 0.9)
+})
+
+test('Tauchen: Level 1 schafft man auch ohne eine einzige Blase', () => {
+  const s = createDive(1)
+  s.track.pickups = s.track.pickups.filter((p) => p.kind !== 'oxygen' && p.kind !== 'flag')
+  tickDive(s, GO, 1 / 120)
+  while (s.phase === 'running') tickDive(s, { steer: 0, target: pathX(s.track, s.y + 0.9) }, 1 / 120)
+  assert.ok(s.phase === 'won' && s.hits === 0 && s.oxygen > 0.2)
+})
+
+test('Tauchen: Strömung schiebt zur Seite, kostet kein Herz, und man kommt dagegen an', () => {
+  const run = (steer: number) => {
+    const s = emptySea()
+    s.track.currents = [{ y: s.y + 0.5, h: 5, dir: 1 }]
+    for (let i = 0; i < 60; i++) tickDive(s, { steer, target: null }, 1 / 120)
+    return s
+  }
+  const drift = run(0)
+  assert.ok(drift.x > 0.5 && drift.hits === 0)
+  assert.ok(run(-1).x < -0.5)
+})
+
+test('Tauchen: Fynnox schwimmt genau zum Finger und bleibt dort ruhig', () => {
+  const s = emptySea()
+  for (let i = 0; i < 240; i++) tickDive(s, { steer: 0, target: 2.5 }, 1 / 120)
+  assert.ok(Math.abs(s.x - 2.5) < 0.05 && Math.abs(s.vx) < 0.1)
+  for (let i = 0; i < 240; i++) tickDive(s, { steer: 0, target: 9 }, 1 / 120)
+  assert.equal(s.x, SWIM_LIMIT)
+  for (let i = 0; i < 60; i++) tickDive(s, STILL, 1 / 120)
+  assert.equal(s.vx, 0)
+})
+
+test('Tauch-Zustände: schwimmen → sammeln → schwimmen → Luft → Treffer → Ziel', () => {
+  let m = createDiveMachine()
+  const seen: string[] = [m.state]
+  const step = (over: object, dt = 0.1) => {
+    m = stepDiveMachine(m, { pickup: false, oxygen: false, hit: false, finished: false, ...over }, dt)
+    if (seen.at(-1) !== m.state) seen.push(m.state)
+  }
+  step({ pickup: true })
+  step({}, 0.3)
+  step({ oxygen: true })
+  step({ pickup: true })
+  step({ hit: true })
+  step({ oxygen: true })
+  step({}, 0.6)
+  step({ finished: true })
+  assert.deepEqual(seen, ['swim', 'pickup', 'swim', 'oxygen_gain', 'hit', 'swim', 'goal'])
 })
 
 console.log(`\n${passed} Tests bestanden, ${failures.length} fehlgeschlagen`)

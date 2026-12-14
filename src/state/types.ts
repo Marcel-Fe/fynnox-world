@@ -51,7 +51,7 @@ export interface PlayerState {
   collection: Collection
   dailyRewards: DailyRewards
   settings: Settings
-  stats: { templeBest: number; templeRuns: number; hoverBest: number; hoverRuns: number }
+  stats: Record<`${GameId}Best` | `${GameId}Runs`, number>
 }
 
 export interface Reward {
